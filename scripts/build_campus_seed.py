@@ -256,8 +256,10 @@ def main():
     # Copy campus pack into frontend/public/campuses/vit-vellore/ for static serving
     pub_dir = pathlib.Path("frontend/public/campuses/vit-vellore")
     pub_dir.mkdir(parents=True, exist_ok=True)
-    for fname in ("campus.json", "roads.geojson", "walkways.geojson", "buildings.geojson"):
-        shutil.copy2(campus_dir / fname, pub_dir / fname)
+    for fname in ("campus.json", "roads.geojson", "walkways.geojson", "buildings.geojson", "greenery.geojson", "trees.geojson"):
+        src = campus_dir / fname
+        if src.exists():
+            shutil.copy2(src, pub_dir / fname)
     print(f"Copied campus GeoJSON pack to {pub_dir}")
 
 

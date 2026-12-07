@@ -1,6 +1,4 @@
-import 'leaflet/dist/leaflet.css'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MapContainer, TileLayer } from 'react-leaflet'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import AlertsStrip from '../alerts/AlertsStrip.jsx'
 import AdvisorCard from '../advisor/AdvisorCard.jsx'
 import { nearbyReference } from '../advisor/advisorLogic.js'
@@ -10,16 +8,9 @@ import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import TripPanel from '../trip/TripPanel.jsx'
 import { useTripRequest } from '../trip/useTripRequest.js'
-import BusMarker from './BusMarker.jsx'
-import CampusLayer from './CampusLayer.jsx'
+import CampusMap3D from './CampusMap3D.jsx'
 import ConnectionStatus from './ConnectionStatus.jsx'
-import FocusBus from './FocusBus.jsx'
-import { isStale } from './liveBusLogic.js'
-import StaticLayer from './StaticLayer.jsx'
 import { useLiveBuses } from './useLiveBuses.js'
-
-const FALLBACK_CENTER = [12.9717, 79.1594] // VIT Vellore campus center
-const STALE_CHECK_MS = 5000
 
 function validStop(s) {
   return s && Number.isInteger(s.id) && Number.isFinite(s.lat) && Number.isFinite(s.lng)
@@ -54,37 +45,18 @@ function useStaticData() {
   return state
 }
 
-function BusLayer({ buses, topBusId, clockSkewMs, onMarker }) {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), STALE_CHECK_MS)
-    return () => clearInterval(id)
-  }, [])
-
-  const serverNow = now + clockSkewMs
-  return [...buses.values()].map((bus) => (
-    <BusMarker
-      key={bus.bus_id}
-      bus={bus}
-      stale={isStale(bus, serverNow)}
-      highlight={bus.bus_id === topBusId}
-      onMarker={onMarker}
-    />
-  ))
-}
-
 export default function LiveMap() {
   const { token, user } = useAuth()
   const { routes, stops, loading, error } = useStaticData()
   const { buses, conn, clockSkewMs } = useLiveBuses(token)
-  // Trip state is lifted here so the map (highlights) and sibling panels can read it.
   const trip = useTripRequest()
   const [destId, setDestId] = useState(null)
-  const [originId, setOriginId] = useState(null) // stop picked in manual mode
-  const [focus, setFocus] = useState(null) // { busId, n } for FocusBus
-  const [layers, setLayers] = useState({ buildings: true, roads: false, walkways: false })
-  const markersRef = useRef(new Map()) // bus_id -> Leaflet marker
+  const [originId, setOriginId] = useState(null)
+  const [focus, setFocus] = useState(null)
+  const [theme, setTheme] = useState('dark') // 'dark' (Midnight 3D) | 'light' (Daylight 3D)
+  const [is3D, setIs3D] = useState(true)
+  const [recenterSignal, setRecenterSignal] = useState(0)
+  const [layers, setLayers] = useState({ buildings: true, roads: true, walkways: false })
 
   const isStudent = user?.role === 'student'
   const busRoutes = useBusRoutes(isStudent)
@@ -100,20 +72,15 @@ export default function LiveMap() {
     [result, manualOriginId, stopsById],
   )
 
-  const registerMarker = useCallback((busId, marker) => {
-    if (marker) markersRef.current.set(busId, marker)
-    else markersRef.current.delete(busId)
-  }, [])
   const showBus = useCallback((busId) => setFocus((f) => ({ busId, n: (f?.n ?? 0) + 1 })), [])
 
   function changeDestination(id) {
     setDestId(id)
-    trip.reset() // drops a running request and the old result
+    trip.reset()
   }
 
-  const bounds = stops.length > 0 ? stops.map((s) => [s.lat, s.lng]) : null
-  const walkFrom = manualOriginId !== null ? stopsById.get(manualOriginId) ?? null : null
-  const walkTo = topRec ? stopsById.get(topRec.board_stop_id) ?? null : null
+  const walkFrom = manualOriginId !== null ? (stopsById.get(manualOriginId) ?? null) : null
+  const walkTo = topRec ? (stopsById.get(topRec.board_stop_id) ?? null) : null
 
   const fleetCounts = useMemo(() => {
     let onRoute = 0
@@ -128,26 +95,43 @@ export default function LiveMap() {
   }, [buses])
 
   return (
-    <section className="map-wrap">
+    <section className={`map-wrap map-wrap--${theme}`}>
       <div className="map-bar">
         <div className="map-bar__left">
           <ConnectionStatus conn={conn} />
           {fleetCounts.total > 0 && (
             <div className="fleet-pills" aria-label="Live shuttle summary">
               <span className="fleet-pill fleet-pill--active">{fleetCounts.onRoute} on route</span>
-              {fleetCounts.delayed > 0 && <span className="fleet-pill fleet-pill--delayed">{fleetCounts.delayed} delayed</span>}
+              {fleetCounts.delayed > 0 && (
+                <span className="fleet-pill fleet-pill--delayed">{fleetCounts.delayed} delayed</span>
+              )}
               {fleetCounts.other > 0 && <span className="fleet-pill fleet-pill--idle">{fleetCounts.other} parked</span>}
             </div>
           )}
         </div>
-        <div className="map-layers" role="group" aria-label="Campus map layers">
+        <div className="map-layers" role="group" aria-label="3D campus map controls">
+          <button
+            type="button"
+            className={`layer-chip${is3D ? ' layer-chip--accent' : ''}`}
+            aria-pressed={is3D}
+            onClick={() => setIs3D((v) => !v)}
+          >
+            {is3D ? '3D View' : '2D View'}
+          </button>
+          <button
+            type="button"
+            className="layer-chip layer-chip--theme"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          >
+            {theme === 'dark' ? '☀ Daylight' : '☾ Midnight'}
+          </button>
           <button
             type="button"
             className={`layer-chip${layers.buildings ? ' layer-chip--on' : ''}`}
             aria-pressed={layers.buildings}
             onClick={() => setLayers((l) => ({ ...l, buildings: !l.buildings }))}
           >
-            Buildings
+            3D Buildings
           </button>
           <button
             type="button"
@@ -155,7 +139,7 @@ export default function LiveMap() {
             aria-pressed={layers.roads}
             onClick={() => setLayers((l) => ({ ...l, roads: !l.roads }))}
           >
-            Bus roads
+            Bus Roads
           </button>
           <button
             type="button"
@@ -165,15 +149,24 @@ export default function LiveMap() {
           >
             Walkways
           </button>
+          <button
+            type="button"
+            className="layer-chip"
+            onClick={() => setRecenterSignal((n) => n + 1)}
+          >
+            Recenter
+          </button>
         </div>
         {conn.kind === 'forbidden' && <p className="error">You are not allowed to view live buses.</p>}
         {error && <p className="error">{error}</p>}
       </div>
+
       {isStudent && !loading && (
         <AlertsStrip buses={buses} conn={conn} busRoutes={busRoutes} routeNames={routeNames} top={topRec} />
       )}
+
       {loading ? (
-        <p className="map-loading">Loading map...</p>
+        <p className="map-loading">Loading VIT Vellore 3D campus map…</p>
       ) : (
         <div className="map-area">
           {isStudent && stops.length > 0 && (
@@ -205,26 +198,23 @@ export default function LiveMap() {
               />
             </div>
           )}
-          <MapContainer
-            className="map"
-            {...(bounds ? { bounds, boundsOptions: { padding: [24, 24], maxZoom: 17 } } : { center: FALLBACK_CENTER, zoom: 15 })}
-          >
-            <TileLayer
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              maxZoom={19}
-            />
-            <CampusLayer
-              showBuildings={layers.buildings}
-              showRoads={layers.roads}
-              showWalkways={layers.walkways}
-              walkFrom={walkFrom}
-              walkTo={walkTo}
-            />
-            <StaticLayer routes={routes} stops={stops} selectedStopId={destId} />
-            <BusLayer buses={buses} topBusId={topBusId} clockSkewMs={clockSkewMs} onMarker={registerMarker} />
-            <FocusBus focus={focus} markers={markersRef} />
-          </MapContainer>
+
+          <CampusMap3D
+            routes={routes}
+            stops={stops}
+            buses={buses}
+            selectedStopId={destId}
+            topBusId={topBusId}
+            clockSkewMs={clockSkewMs}
+            focus={focus}
+            theme={theme}
+            is3D={is3D}
+            layers={layers}
+            walkFrom={walkFrom}
+            walkTo={walkTo}
+            recenterSignal={recenterSignal}
+          />
+
           <div className="map-legend" aria-label="Map legend">
             <span>
               <i className="legend-dot legend-dot--on_route" /> On route
