@@ -18,6 +18,12 @@ export default function AdminHome() {
           </Link>
         </li>
         <li>
+          <Link to="/admin/buses" className="admin-home__link">
+            <span className="admin-home__title">Buses</span>
+            <span className="admin-home__text">Add, edit and delete buses, and assign routes and drivers</span>
+          </Link>
+        </li>
+        <li>
           <Link to="/admin/fleet" className="admin-home__link">
             <span className="admin-home__title">Fleet</span>
             <span className="admin-home__text">See every bus: status, position, driver, route and last update</span>

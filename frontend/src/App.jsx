@@ -26,6 +26,7 @@ function lazyPage(load) {
 const AdminHome = lazyPage(() => import('./admin/AdminHome.jsx'))
 const AdminStopsPage = lazyPage(() => import('./admin/AdminStopsPage.jsx'))
 const AdminRoutesPage = lazyPage(() => import('./admin/AdminRoutesPage.jsx'))
+const AdminBusesPage = lazyPage(() => import('./admin/AdminBusesPage.jsx'))
 const AdminFleetPage = lazyPage(() => import('./admin/AdminFleetPage.jsx'))
 const AdminAnalyticsPage = lazyPage(() => import('./admin/AdminAnalyticsPage.jsx'))
 
@@ -114,6 +115,18 @@ export default function App() {
             <RequireAdmin>
               <AdminPage key="/admin/routes" title="Routes">
                 <AdminRoutesPage />
+              </AdminPage>
+            </RequireAdmin>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/buses"
+        element={
+          <RequireAuth>
+            <RequireAdmin>
+              <AdminPage key="/admin/buses" title="Buses">
+                <AdminBusesPage />
               </AdminPage>
             </RequireAdmin>
           </RequireAuth>
