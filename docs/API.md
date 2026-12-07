@@ -63,8 +63,11 @@ Errors: 400 bad JSON / missing fields / lat-lng out of range, 401 no/invalid tok
 `recommendations` is `[]` when no bus qualifies (trip is still stored, bus/route/board stop NULL).
 Req:  `{ "origin": {"lat": 13.01, "lng": 80.23}, "destination": {"stop_id": 5} }`
 Res 201:
-`{ "trip_id": 42, "recommendations": [ { "bus_id": 7, "route_id": 1, "eta_minutes": 6, "ride_minutes": 8, "eta_source": "rule", "crowding": "low", "board_stop_id": 3, "distance_m": 850, "rank": 1 } ] }`
-`eta_source` is `"ml"` when refined by the Phase 5 ETA model (`ETA_MODEL_PATH`), or `"rule"` when using the rule-based fallback. `crowding` (`low` | `moderate` | `high`) is omitted when no passenger count was logged in the last 30 minutes. When a route has a road-snapped `path_json`, distances are projected along the route polyline (accounting for buses that already passed the boarding stop). Routes whose nearest stop is more than 1000 m from `origin` are skipped.
+`{ "trip_id": 42, "recommendations": [ { "bus_id": 7, "route_id": 1, "eta_minutes": 6, "eta_low_min": 4, "eta_high_min": 8, "ride_minutes": 8, "eta_source": "ml", "crowding": "low", "board_stop_id": 3, "distance_m": 850, "rank": 1 } ] }`
+`eta_source` is `"ml"` when refined by the Phase 5/7 ETA model (`ETA_MODEL_PATH`) and allowed by the online Trust Gate, or `"rule"` when using the rule-based fallback. `eta_low_min`/`eta_high_min` are 90% Split Conformal Prediction bounds (omitted on rule-based fallback). `crowding` (`low` | `moderate` | `high`) is omitted when no passenger count was logged in the last 30 minutes.
+
+### GET /admin/ai/status  (admin only)
+Returns loaded ETA model metrics, Split Conformal quantiles (`conformal_q80`, `conformal_q90`, `cal_coverage_90`), and per-route online Trust Gate state.
 
 ### POST /trip/{id}/board  (UPDATE D3)
 **Roles:** student (own trips only).

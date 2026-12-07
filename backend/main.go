@@ -53,6 +53,9 @@ func main() {
 		}
 	}
 
+	// Online Trust Gate for Phase 7 self-evaluating ETA fallback.
+	trustGate := eta.NewTrustGate(0.15, 0.05, 5)
+
 	// WebSocket tickets; the cleanup goroutine stops when ticketCtx is cancelled.
 	tickets := wsticket.New()
 	ticketCtx, stopTickets := context.WithCancel(context.Background())
@@ -95,7 +98,7 @@ func main() {
 			api.Get("/buses", handlers.ListBuses(db))
 
 			student := api.With(auth.RequireRole("student"))
-			student.Post("/trip/create", handlers.CreateTrip(db, cfg.CampusLoc, etaModel))
+			student.Post("/trip/create", handlers.CreateTrip(db, cfg.CampusLoc, etaModel, trustGate))
 			student.Post("/trip/{id}/board", handlers.BoardTrip(db))
 			student.Patch("/trip/{id}/complete", handlers.CompleteTrip(db))
 			student.Get("/trips", handlers.ListTrips(db))
@@ -120,6 +123,7 @@ func main() {
 			admin.Get("/admin/fleet", handlers.AdminFleet(db))
 			admin.Get("/admin/analytics/routes", handlers.AdminAnalyticsRoutes(db, cfg.CampusLoc))
 			admin.Get("/admin/analytics/demand", handlers.AdminAnalyticsDemand(db, cfg.CampusLoc))
+			admin.Get("/admin/ai/status", handlers.AdminAIStatus(etaModel, trustGate))
 
 			api.With(auth.RequireRole("student", "admin")).Post("/ws-ticket", handlers.IssueWSTicket(tickets))
 		})

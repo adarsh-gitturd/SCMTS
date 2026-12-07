@@ -73,10 +73,16 @@ One task = one fresh Claude session. Tick when done and committed.
 - [x] 5.1 Export trip data to CSV for training (`cmd/exporttrips`)
 - [x] 5.2 ETA prediction model (Ridge regression in `backend/eta` + `cmd/traineta`)
 - [x] 5.3 Serve predictions from Go (`ETA_MODEL_PATH`, keeps rule-based logic as fallback)
-- [ ] 5.4 Demand prediction (stretch)
+- [x] 5.4 Demand prediction (intent-to-boarding ablation in `backend/demand`)
 
 ## Phase 6 – Ground-Truth Telemetry & Topological Ranking
 - [x] 6.1 Schema & migration (`stop_arrivals` + `trips.boarded_at` / `boarded_bus_id`)
 - [x] 6.2 Automated GPS stop-geofence arrival & dwell detector (`backend/geofence`)
 - [x] 6.3 Directed along-route polyline projection + crowding indicator (`backend/ranking`)
 - [x] 6.4 1-tap student boarding confirmation (`POST /api/trip/{id}/board` + Advisor UI)
+
+## Phase 7 – Research-Grade AI Suite (Novelties 1–5)
+- [x] 7.1 Baseline-first chronological evaluator (`B0`/`B1`/`M1`/`M2`) & small-fleet learning curves (`backend/eta/eval.go`, `cmd/evaleta`)
+- [x] 7.2 Split Conformal Prediction 90% uncertainty intervals (`eta_low_min`/`eta_high_min` + Advisor UI)
+- [x] 7.3 Self-evaluating online Trust Gate with automatic fallback + `GET /api/admin/ai/status`
+- [x] 7.4 Intent-to-boarding conversion & pre-trip demand ablation (`backend/demand`)

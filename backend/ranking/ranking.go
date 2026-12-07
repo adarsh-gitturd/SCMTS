@@ -54,6 +54,8 @@ type Recommendation struct {
 	BoardStopID int64  `json:"board_stop_id"`
 	DistanceM   int    `json:"distance_m"`
 	EtaMinutes  int    `json:"eta_minutes"`
+	EtaLowMin   *int   `json:"eta_low_min,omitempty"`
+	EtaHighMin  *int   `json:"eta_high_min,omitempty"`
 	RideMinutes int    `json:"ride_minutes,omitempty"`
 	EtaSource   string `json:"eta_source,omitempty"`
 	Crowding    string `json:"crowding,omitempty"` // low | moderate | high

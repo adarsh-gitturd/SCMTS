@@ -42,6 +42,8 @@ export function parseTripResponse(data, destStopId) {
         distance_m: r.distance_m,
         rank: r.rank,
       }
+      if (Number.isInteger(r.eta_low_min) && r.eta_low_min >= 0) item.eta_low_min = r.eta_low_min
+      if (Number.isInteger(r.eta_high_min) && r.eta_high_min >= 0) item.eta_high_min = r.eta_high_min
       if (Number.isInteger(r.ride_minutes) && r.ride_minutes >= 0) item.ride_minutes = r.ride_minutes
       if (r.eta_source === 'ml' || r.eta_source === 'rule') item.eta_source = r.eta_source
       if (r.crowding === 'low' || r.crowding === 'moderate' || r.crowding === 'high') item.crowding = r.crowding

@@ -36,7 +36,7 @@ func TestRefineRecommendationsAndFallback(t *testing.T) {
 		{ID: 2, RouteID: 2, Status: "on_route"},
 	}
 
-	got := refineRecommendations(model, recs, buses, 8, 1)
+	got := refineRecommendations(model, nil, recs, buses, 8, 1)
 
 	// Bus 1 gets ML ETA ~9 min (4 + ~5), Bus 2 falls back to rule ETA 6 min -> Bus 2 becomes rank 1.
 	if got[0].BusID != 2 || got[0].EtaSource != "rule" || got[0].EtaMinutes != 6 || got[0].Rank != 1 {

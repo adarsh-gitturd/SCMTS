@@ -41,10 +41,11 @@ type createTripResponse struct {
 // so the ranking and the stored trip come from the same snapshot.
 // The trip's context columns (hour/weekday in loc, ETA, bus status,
 // passengers) are filled in the same INSERT.
-// When etaModel is non-nil, candidate ETAs are refined by the ML model and
-// re-ranked; any bus the model cannot score keeps its rule-based ETA.
+// When etaModel is non-nil and trustGate allows ML for a route, candidate ETAs
+// are refined with 90% Split Conformal intervals and re-ranked; any route that
+// the model cannot score or that tripped the Trust Gate keeps rule-based ETA.
 // POST /api/trip/create
-func CreateTrip(db *sql.DB, loc *time.Location, etaModel *eta.Model) http.HandlerFunc {
+func CreateTrip(db *sql.DB, loc *time.Location, etaModel *eta.Model, trustGate *eta.TrustGate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		studentID, _, ok := auth.UserFromContext(r.Context())
 		if !ok {
@@ -127,9 +128,9 @@ func CreateTrip(db *sql.DB, loc *time.Location, etaModel *eta.Model) http.Handle
 		}
 		startHour, startWeekday := tripTimeContext(startedAt, loc)
 
-		// Optional Phase 5 ML refinement (keeps rule-based ETA as fallback).
+		// Optional Phase 5/7 ML refinement gated by TrustGate (keeps rule-based ETA as fallback).
 		if etaModel != nil && len(recs) > 0 {
-			recs = refineRecommendations(etaModel, recs, buses, startHour, startWeekday)
+			recs = refineRecommendations(etaModel, trustGate, recs, buses, startHour, startWeekday)
 		}
 
 		// Store the top pick, or NULLs when nothing qualifies.
@@ -372,13 +373,17 @@ func loadRankingRoutes(ctx context.Context, tx *sql.Tx) ([]ranking.Route, error)
 	return routes, rows.Err()
 }
 
-// refineRecommendations applies the optional Phase 5 ML model to each candidate
+// refineRecommendations applies the optional Phase 5/7 ML model (with Split
+// Conformal 90% uncertainty intervals) gated by TrustGate to each candidate
 // bus's ETA and re-sorts by (EtaMinutes, DistanceM, BusID). Any candidate the
-// model cannot score keeps its rule-based ETA and EtaSource ("rule").
-func refineRecommendations(m *eta.Model, recs []ranking.Recommendation, buses []ranking.Bus, hour, weekday int) []ranking.Recommendation {
+// model cannot score or whose route tripped the TrustGate keeps its rule-based ETA.
+func refineRecommendations(m *eta.Model, gate *eta.TrustGate, recs []ranking.Recommendation, buses []ranking.Bus, hour, weekday int) []ranking.Recommendation {
 	out := make([]ranking.Recommendation, len(recs))
 	copy(out, recs)
 	for i := range out {
+		if gate != nil && !gate.AllowML(out[i].RouteID) {
+			continue
+		}
 		status, _ := liveStatus(buses, out[i].BusID)
 		pax := -1
 		for _, b := range buses {
@@ -387,7 +392,7 @@ func refineRecommendations(m *eta.Model, recs []ranking.Recommendation, buses []
 				break
 			}
 		}
-		pred, ok := m.PredictETA(eta.Features{
+		pred, low, high, ok := m.PredictInterval(eta.Features{
 			RouteID:      out[i].RouteID,
 			StartHour:    hour,
 			StartWeekday: weekday,
@@ -397,6 +402,11 @@ func refineRecommendations(m *eta.Model, recs []ranking.Recommendation, buses []
 		})
 		if ok {
 			out[i].EtaMinutes = pred
+			if high > low {
+				l, h := low, high
+				out[i].EtaLowMin = &l
+				out[i].EtaHighMin = &h
+			}
 			out[i].EtaSource = "ml"
 		}
 	}

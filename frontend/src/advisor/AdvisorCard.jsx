@@ -39,8 +39,10 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 
             </p>
             <p>Board at {stopLabel(stopsById, top.board_stop_id)}</p>
             <p>
-              ETA {etaText(top.eta_minutes)}
-              {top.eta_source === 'ml' ? ' (AI)' : ''}
+              ETA{' '}
+              {Number.isInteger(top.eta_low_min) && Number.isInteger(top.eta_high_min) && top.eta_high_min > top.eta_low_min
+                ? `${top.eta_low_min}–${top.eta_high_min} min (90% AI)`
+                : `${etaText(top.eta_minutes)}${top.eta_source === 'ml' ? ' (AI)' : ''}`}
               {Number.isInteger(top.ride_minutes) && top.ride_minutes > 0 ? ` · ~${top.ride_minutes} min ride` : ''},
               bus {formatDistance(top.distance_m)} away{' '}
               <span className="advisor__asof">(as of {clockHHMM(result.received_at)})</span>

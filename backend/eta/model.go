@@ -63,19 +63,23 @@ type Features struct {
 	BaseETAMin   float64
 }
 
-// Model holds trained Ridge regression weights and metadata.
+// Model holds trained Ridge regression weights, Split Conformal Prediction
+// quantiles for uncertainty intervals, and evaluation metadata.
 type Model struct {
-	Version      int       `json:"version"`
-	TrainedAt    string    `json:"trained_at"`
-	SampleCount  int       `json:"sample_count"`
-	TrainMAE     float64   `json:"train_mae"`
-	ValMAE       float64   `json:"val_mae"`
-	ValRMSE      float64   `json:"val_rmse"`
-	RouteIDs     []int64   `json:"route_ids"`
-	FeatureNames []string  `json:"feature_names"`
-	Weights      []float64 `json:"weights"`
-	MinDelayMin  float64   `json:"min_delay_min"`
-	MaxDelayMin  float64   `json:"max_delay_min"`
+	Version       int       `json:"version"`
+	TrainedAt     string    `json:"trained_at"`
+	SampleCount   int       `json:"sample_count"`
+	TrainMAE      float64   `json:"train_mae"`
+	ValMAE        float64   `json:"val_mae"`
+	ValRMSE       float64   `json:"val_rmse"`
+	ConformalQ80  float64   `json:"conformal_q80"`
+	ConformalQ90  float64   `json:"conformal_q90"`
+	CalCoverage90 float64   `json:"cal_coverage_90"`
+	RouteIDs      []int64   `json:"route_ids"`
+	FeatureNames  []string  `json:"feature_names"`
+	Weights       []float64 `json:"weights"`
+	MinDelayMin   float64   `json:"min_delay_min"`
+	MaxDelayMin   float64   `json:"max_delay_min"`
 }
 
 // Train fits a Ridge regression model predicting DelayMin from route, hour,
@@ -104,14 +108,13 @@ func Train(samples []Sample, lambda float64) (*Model, error) {
 	names := featureNames(routeIDs)
 	d := len(names)
 
-	var trainSamples, valSamples []Sample
-	for i, s := range samples {
-		if i%5 == 0 {
-			valSamples = append(valSamples, s)
-		} else {
-			trainSamples = append(trainSamples, s)
-		}
+	// Chronological split: first 75% train, last 25% calibration/validation (no leakage).
+	splitIdx := (len(samples) * 3) / 4
+	if splitIdx < 10 {
+		splitIdx = len(samples) - 5
 	}
+	trainSamples := samples[:splitIdx]
+	valSamples := samples[splitIdx:]
 
 	// Build normal equations: (X^T X + lambda*I) w = X^T y (do not penalize bias w[0]).
 	xtx := make([][]float64, d)
@@ -171,7 +174,71 @@ func Train(samples []Sample, lambda float64) (*Model, error) {
 
 	m.TrainMAE, _ = evalMetrics(m, trainSamples)
 	m.ValMAE, m.ValRMSE = evalMetrics(m, valSamples)
+	m.ConformalQ80, m.ConformalQ90, m.CalCoverage90 = calibrateConformal(m, valSamples)
 	return m, nil
+}
+
+// calibrateConformal computes finite-sample Split Conformal Prediction half-widths
+// (q80, q90) from absolute residuals on the held-out calibration split.
+func calibrateConformal(m *Model, cal []Sample) (q80, q90, cov90 float64) {
+	residuals := make([]float64, 0, len(cal))
+	for _, s := range cal {
+		pred, ok := m.PredictDelay(Features{
+			RouteID:      s.RouteID,
+			StartHour:    s.StartHour,
+			StartWeekday: s.StartWeekday,
+			BusStatus:    s.BusStatus,
+			Passengers:   s.Passengers,
+			BaseETAMin:   s.PredictedETAMin,
+		})
+		if !ok {
+			continue
+		}
+		residuals = append(residuals, math.Abs(s.DelayMin-pred))
+	}
+	if len(residuals) == 0 {
+		return 0, 0, 0
+	}
+	slices.Sort(residuals)
+	quantile := func(alpha float64) float64 {
+		n := len(residuals)
+		idx := int(math.Ceil(float64(n+1)*(1-alpha))) - 1
+		if idx < 0 {
+			idx = 0
+		}
+		if idx >= n {
+			idx = n - 1
+		}
+		return math.Round(residuals[idx]*1000) / 1000
+	}
+	q80 = quantile(0.20)
+	q90 = quantile(0.10)
+	var inside int
+	for _, r := range residuals {
+		if r <= q90 {
+			inside++
+		}
+	}
+	cov90 = math.Round((float64(inside)/float64(len(residuals)))*1000) / 1000
+	return q80, q90, cov90
+}
+
+// PredictInterval returns the ML-refined point ETA and its 90% Split Conformal
+// Prediction interval [lowMin, highMin] (Novelty 3).
+func (m *Model) PredictInterval(f Features) (etaMin, lowMin, highMin int, ok bool) {
+	delay, ok := m.PredictDelay(f)
+	if !ok {
+		return 0, 0, 0, false
+	}
+	center := f.BaseETAMin + delay
+	etaMin = max(0, int(math.Round(center)))
+	q := m.ConformalQ90
+	if q <= 0 {
+		return etaMin, etaMin, etaMin, true
+	}
+	lowMin = max(0, int(math.Floor(center-q)))
+	highMin = max(etaMin, int(math.Ceil(center+q)))
+	return etaMin, lowMin, highMin, true
 }
 
 // PredictDelay returns the predicted delay in minutes and true if the model
