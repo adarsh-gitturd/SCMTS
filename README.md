@@ -14,7 +14,8 @@ A campus bus tracking, recommendation, and analytics platform for **students**, 
    ```sh
    mysql -u <db-user> -p -e "CREATE DATABASE IF NOT EXISTS scmts CHARACTER SET utf8mb4"
    mysql -u <db-user> -p scmts < db/schema.sql
-   mysql -u <db-user> -p scmts < db/seed.sql
+   mysql -u <db-user> -p scmts < db/seed_vit.sql   # VIT Vellore campus (12 stops, 4 road-snapped routes, 6 buses)
+   # (Or use db/seed.sql for the generic 4-bus sample campus)
    ```
 2. **Configure backend environment:**
    Copy `backend/.env.example` to `backend/.env` and set `DB_USER`, `DB_PASS`, `JWT_SECRET` (32+ chars), and `ALLOWED_ORIGINS=http://localhost:5173`.

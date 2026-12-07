@@ -40,7 +40,8 @@ Res 200: `{ "id": 1, "name": "Asha", "role": "student" }`
 **Roles:** any logged-in user (student, driver, admin).
 
 ### GET /routes
-Res 200: `[ { "id": 1, "name": "Main Gate - Hostel", "stops": [ {"stop_id": 3, "order": 1} ] } ]`
+Res 200: `[ { "id": 1, "name": "Shuttle 1 - Main Gate to PRP & MGB", "stops": [ {"stop_id": 1, "order": 1} ], "path": [ [12.9683, 79.1556] ] } ]`
+(`path` is omitted when the route has no road-snapped `path_json`.)
 
 ### GET /stops
 Res 200: `[ { "id": 3, "name": "Library", "lat": 13.0102, "lng": 80.2355 } ]`

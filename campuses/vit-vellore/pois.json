@@ -1,0 +1,506 @@
+[
+  {
+    "id": 956394098,
+    "name": "Enzo",
+    "lat": 12.972458,
+    "lng": 79.158868,
+    "tags": {
+      "shop": "convenience"
+    }
+  },
+  {
+    "id": 1064537779,
+    "name": "Sanjay Shop (Benzo)",
+    "lat": 12.97275,
+    "lng": 79.159277,
+    "tags": {
+      "shop": "convenience"
+    }
+  },
+  {
+    "id": 1064558843,
+    "name": "Indian Bank",
+    "lat": 12.969937,
+    "lng": 79.154344,
+    "tags": {
+      "amenity": "bank"
+    }
+  },
+  {
+    "id": 1064559868,
+    "name": "All Maart",
+    "lat": 12.970096,
+    "lng": 79.154349,
+    "tags": {
+      "shop": "supermarket"
+    }
+  },
+  {
+    "id": 1065288301,
+    "name": "Eagle Hairdresser",
+    "lat": 12.970264,
+    "lng": 79.154356,
+    "tags": {
+      "shop": "hairdresser"
+    }
+  },
+  {
+    "id": 1079514257,
+    "name": "The Bright Fabric Care",
+    "lat": 12.972371,
+    "lng": 79.159388,
+    "tags": {
+      "shop": "laundry"
+    }
+  },
+  {
+    "id": 1079605259,
+    "name": "Canteen",
+    "lat": 12.970534,
+    "lng": 79.154461,
+    "tags": {
+      "amenity": "restaurant"
+    }
+  },
+  {
+    "id": 1619805362,
+    "name": "Food Park",
+    "lat": 12.97217,
+    "lng": 79.157996,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 1619807760,
+    "name": "HDFC Bank",
+    "lat": 12.969749,
+    "lng": 79.155186,
+    "tags": {
+      "amenity": "atm"
+    }
+  },
+  {
+    "id": 1619807763,
+    "name": "Main Gate Fountain",
+    "lat": 12.968649,
+    "lng": 79.155934,
+    "tags": {
+      "amenity": "fountain"
+    }
+  },
+  {
+    "id": 2538159921,
+    "name": "Nescafe",
+    "lat": 12.971402,
+    "lng": 79.16325,
+    "tags": {
+      "amenity": "vending_machine"
+    }
+  },
+  {
+    "id": 6367812228,
+    "name": "VIT",
+    "lat": 12.968128,
+    "lng": 79.155531,
+    "tags": {
+      "highway": "bus_stop"
+    }
+  },
+  {
+    "id": 6986600356,
+    "name": "Lassi cream",
+    "lat": 12.967895,
+    "lng": 79.155959,
+    "tags": {
+      "amenity": "cafe"
+    }
+  },
+  {
+    "id": 6986622734,
+    "name": "Professional Couriers",
+    "lat": 12.967883,
+    "lng": 79.155904,
+    "tags": {
+      "amenity": "post_office"
+    }
+  },
+  {
+    "id": 6986623051,
+    "name": "Master Xerox Printouts",
+    "lat": 12.967907,
+    "lng": 79.155915,
+    "tags": {
+      "shop": "copyshop"
+    }
+  },
+  {
+    "id": 6986623547,
+    "name": "Wraps and Fries",
+    "lat": 12.967912,
+    "lng": 79.155885,
+    "tags": {
+      "amenity": "cafe"
+    }
+  },
+  {
+    "id": 7257421590,
+    "name": "PHC, Brammapuram",
+    "lat": 12.96671,
+    "lng": 79.167487,
+    "tags": {}
+  },
+  {
+    "id": 10219868365,
+    "name": "VIT",
+    "lat": 12.968142,
+    "lng": 79.156252,
+    "tags": {
+      "highway": "bus_stop",
+      "public_transport": "platform"
+    }
+  },
+  {
+    "id": 11711551921,
+    "name": "Tiruvallur Statue",
+    "lat": 12.97184,
+    "lng": 79.156823,
+    "tags": {}
+  },
+  {
+    "id": 11869190395,
+    "name": "Samsung",
+    "lat": 12.96928,
+    "lng": 79.15813,
+    "tags": {
+      "shop": "electronics"
+    }
+  },
+  {
+    "id": 11869193495,
+    "name": "Nescafe",
+    "lat": 12.969736,
+    "lng": 79.156793,
+    "tags": {
+      "amenity": "cafe"
+    }
+  },
+  {
+    "id": 11869193496,
+    "name": "Amul",
+    "lat": 12.969405,
+    "lng": 79.158077,
+    "tags": {
+      "amenity": "ice_cream"
+    }
+  },
+  {
+    "id": 11869243769,
+    "name": "Indian Bank",
+    "lat": 12.973175,
+    "lng": 79.16419,
+    "tags": {
+      "amenity": "atm"
+    }
+  },
+  {
+    "id": 11869255665,
+    "name": "Nescafe",
+    "lat": 12.972678,
+    "lng": 79.162045,
+    "tags": {
+      "amenity": "cafe",
+      "building": "kiosk"
+    }
+  },
+  {
+    "id": 12192834701,
+    "name": "Street Bites",
+    "lat": 12.974854,
+    "lng": 79.164116,
+    "tags": {
+      "amenity": "fast_food",
+      "building": "kiosk"
+    }
+  },
+  {
+    "id": 14023416634,
+    "name": "Little Shop",
+    "lat": 12.969823,
+    "lng": 79.155154,
+    "tags": {
+      "shop": "copyshop"
+    }
+  },
+  {
+    "id": 14023423026,
+    "name": "Darling SPL Mess",
+    "lat": 12.973574,
+    "lng": 79.16426,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14023423027,
+    "name": "PR Caterers",
+    "lat": 12.974483,
+    "lng": 79.164307,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14023756609,
+    "name": "Just Bake",
+    "lat": 12.972722,
+    "lng": 79.159053,
+    "tags": {
+      "shop": "pastry"
+    }
+  },
+  {
+    "id": 14026523922,
+    "name": "Chotta Dhobi",
+    "lat": 12.974754,
+    "lng": 79.164198,
+    "tags": {
+      "shop": "laundry"
+    }
+  },
+  {
+    "id": 14038688221,
+    "name": "Hydro Pneumatic System",
+    "lat": 12.974316,
+    "lng": 79.163845,
+    "tags": {}
+  },
+  {
+    "id": 14040669644,
+    "name": "Darling",
+    "lat": 12.973386,
+    "lng": 79.164266,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14040669645,
+    "name": "PR Caterers Special Mess",
+    "lat": 12.974255,
+    "lng": 79.164345,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14048216930,
+    "name": "Liv Cafeteria",
+    "lat": 12.970719,
+    "lng": 79.165957,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14050747210,
+    "name": "McKingstown at Katpadi",
+    "lat": 12.966968,
+    "lng": 79.159798,
+    "tags": {
+      "shop": "hairdresser"
+    }
+  },
+  {
+    "id": 14063639961,
+    "name": "Ganga Xerox",
+    "lat": 12.972063,
+    "lng": 79.166601,
+    "tags": {
+      "shop": "copyshop"
+    }
+  },
+  {
+    "id": 14068562833,
+    "name": "Karthick Driving School",
+    "lat": 12.972178,
+    "lng": 79.159124,
+    "tags": {
+      "amenity": "driving_school"
+    }
+  },
+  {
+    "id": 14070559047,
+    "name": "Saravana Medical",
+    "lat": 12.971264,
+    "lng": 79.160892,
+    "tags": {
+      "amenity": "pharmacy"
+    }
+  },
+  {
+    "id": 14074817509,
+    "name": "Apples Fruit Zone",
+    "lat": 12.969564,
+    "lng": 79.157309,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14074817510,
+    "name": "Ganga Xerox",
+    "lat": 12.970055,
+    "lng": 79.155167,
+    "tags": {
+      "shop": "copyshop"
+    }
+  },
+  {
+    "id": 14074817511,
+    "name": "Saravana Pharmacy",
+    "lat": 12.972839,
+    "lng": 79.15834,
+    "tags": {
+      "amenity": "pharmacy"
+    }
+  },
+  {
+    "id": 14074817512,
+    "name": "Food Mall",
+    "lat": 12.972533,
+    "lng": 79.162216,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14085251612,
+    "name": "PS General Stores And Copier Shop",
+    "lat": 12.972225,
+    "lng": 79.157592,
+    "tags": {
+      "shop": "copyshop"
+    }
+  },
+  {
+    "id": 14085251613,
+    "name": "Indian Bank",
+    "lat": 12.97242,
+    "lng": 79.159008,
+    "tags": {
+      "amenity": "atm"
+    }
+  },
+  {
+    "id": 14085271316,
+    "name": "Shalini Footcare And Services",
+    "lat": 12.972458,
+    "lng": 79.160931,
+    "tags": {
+      "shop": "shoe_repair"
+    }
+  },
+  {
+    "id": 14091407083,
+    "name": "Sri Sabari Caterers",
+    "lat": 12.970992,
+    "lng": 79.166005,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14091407084,
+    "name": "Shanti Stationery Store",
+    "lat": 12.970896,
+    "lng": 79.166241,
+    "tags": {
+      "shop": "stationery"
+    }
+  },
+  {
+    "id": 14092597253,
+    "name": "Indian Bank",
+    "lat": 12.969984,
+    "lng": 79.155833,
+    "tags": {
+      "amenity": "atm"
+    }
+  },
+  {
+    "id": 14095290922,
+    "name": "NSS Office",
+    "lat": 12.969906,
+    "lng": 79.155156,
+    "tags": {}
+  },
+  {
+    "id": 14095290923,
+    "name": "Automative Research Center",
+    "lat": 12.969691,
+    "lng": 79.155147,
+    "tags": {
+      "amenity": "research_institute"
+    }
+  },
+  {
+    "id": 14095290924,
+    "name": "Kamdar opticians",
+    "lat": 12.970932,
+    "lng": 79.158543,
+    "tags": {
+      "shop": "optician"
+    }
+  },
+  {
+    "id": 14165652590,
+    "name": "Foodcry",
+    "lat": 12.972499,
+    "lng": 79.162027,
+    "tags": {
+      "amenity": "fast_food"
+    }
+  },
+  {
+    "id": 14165878674,
+    "name": "security point  & main gate for hostels",
+    "lat": 12.968366,
+    "lng": 79.159508,
+    "tags": {}
+  },
+  {
+    "id": 14168860238,
+    "name": "J Block lift",
+    "lat": 12.968048,
+    "lng": 79.159086,
+    "tags": {}
+  },
+  {
+    "id": 14180868720,
+    "name": "RG Mart",
+    "lat": 12.973494,
+    "lng": 79.158099,
+    "tags": {
+      "shop": "convenience"
+    }
+  },
+  {
+    "id": 14180868739,
+    "name": "Nescafe",
+    "lat": 12.973555,
+    "lng": 79.158155,
+    "tags": {
+      "amenity": "cafe"
+    }
+  },
+  {
+    "id": 14298393158,
+    "name": "Style 632",
+    "lat": 12.972562,
+    "lng": 79.157603,
+    "tags": {
+      "shop": "hairdresser"
+    }
+  }
+]

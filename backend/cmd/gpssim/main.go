@@ -13,6 +13,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -166,8 +167,40 @@ func setup(db *sql.DB) ([]*bus, error) {
 	return buses, nil
 }
 
-// loadRoutes returns each route's stop coordinates in stop order.
+// loadRoutes returns each route's road-snapped path (routes.path_json) when
+// available, falling back to stop coordinates in stop order.
 func loadRoutes(ctx context.Context, db *sql.DB) (map[int64][]ranking.Point, error) {
+	routes := make(map[int64][]ranking.Point)
+
+	// 1. Load optional road-snapped polylines from routes.path_json.
+	pRows, err := db.QueryContext(ctx, `SELECT id, path_json FROM routes WHERE path_json IS NOT NULL`)
+	if err == nil {
+		defer pRows.Close()
+		for pRows.Next() {
+			var routeID int64
+			var raw sql.NullString
+			if err := pRows.Scan(&routeID, &raw); err != nil {
+				return nil, fmt.Errorf("load route paths: %w", err)
+			}
+			if !raw.Valid || raw.String == "" {
+				continue
+			}
+			var coords [][2]float64
+			if err := json.Unmarshal([]byte(raw.String), &coords); err != nil || len(coords) < 2 {
+				continue
+			}
+			pts := make([]ranking.Point, len(coords))
+			for i, c := range coords {
+				pts[i] = ranking.Point{Lat: c[0], Lng: c[1]}
+			}
+			routes[routeID] = pts
+		}
+		if err := pRows.Err(); err != nil {
+			return nil, fmt.Errorf("load route paths: %w", err)
+		}
+	}
+
+	// 2. Fill in stop-to-stop fallback for routes without a road-snapped path.
 	rows, err := db.QueryContext(ctx,
 		`SELECT rs.route_id, s.lat, s.lng
 		   FROM route_stops rs
@@ -178,17 +211,22 @@ func loadRoutes(ctx context.Context, db *sql.DB) (map[int64][]ranking.Point, err
 	}
 	defer rows.Close()
 
-	routes := make(map[int64][]ranking.Point)
+	fallback := make(map[int64][]ranking.Point)
 	for rows.Next() {
 		var routeID int64
 		var p ranking.Point
 		if err := rows.Scan(&routeID, &p.Lat, &p.Lng); err != nil {
 			return nil, fmt.Errorf("load routes: %w", err)
 		}
-		routes[routeID] = append(routes[routeID], p)
+		fallback[routeID] = append(fallback[routeID], p)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("load routes: %w", err)
+	}
+	for id, pts := range fallback {
+		if _, hasPath := routes[id]; !hasPath {
+			routes[id] = pts
+		}
 	}
 	return routes, nil
 }

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS routes (
     id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name       VARCHAR(100) NOT NULL,
+    path_json  MEDIUMTEXT NULL, -- optional road-snapped polyline [[lat,lng],...]
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_routes_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

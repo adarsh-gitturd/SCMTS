@@ -1,0 +1,20 @@
+{
+  "campus": "vit-vellore",
+  "bbox": [
+    12.966,
+    79.151,
+    12.9785,
+    79.168
+  ],
+  "center": [
+    12.97225,
+    79.1595
+  ],
+  "counts": {
+    "roads": 232,
+    "walkways": 352,
+    "buildings": 238,
+    "named_buildings": 49,
+    "named_pois": 57
+  }
+}

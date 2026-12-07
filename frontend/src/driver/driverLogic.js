@@ -28,7 +28,9 @@ export function parseDriverRoute(data) {
   const stops = r.stops
     .filter(validStop)
     .map((s) => ({ stop_id: s.stop_id, name: s.name, lat: s.lat, lng: s.lng, order: s.order }))
-  return { bus_id: data.bus_id, plate: data.plate, route: { id: r.id, name: r.name, stops } }
+  const route = { id: r.id, name: r.name, stops }
+  if (Array.isArray(r.path) && r.path.length >= 2) route.path = r.path
+  return { bus_id: data.bus_id, plate: data.plate, route }
 }
 
 // Own wording per status; never server text. 401 -> null (logout flow takes over).
@@ -76,8 +78,10 @@ export function driverRouteView(state) {
 // Converts a parsed route into the shapes StaticLayer takes (GET /routes, GET /stops).
 export function toMapLayers(route) {
   if (!route) return { routes: [], stops: [] }
+  const r = { id: route.id, name: route.name, stops: route.stops.map((s) => ({ stop_id: s.stop_id, order: s.order })) }
+  if (Array.isArray(route.path) && route.path.length >= 2) r.path = route.path
   return {
-    routes: [{ id: route.id, name: route.name, stops: route.stops.map((s) => ({ stop_id: s.stop_id, order: s.order })) }],
+    routes: [r],
     stops: route.stops.map((s) => ({ id: s.stop_id, name: s.name, lat: s.lat, lng: s.lng })),
   }
 }

@@ -15,9 +15,21 @@ type routeStop struct {
 }
 
 type route struct {
-	ID    int         `json:"id"`
-	Name  string      `json:"name"`
-	Stops []routeStop `json:"stops"`
+	ID    int          `json:"id"`
+	Name  string       `json:"name"`
+	Stops []routeStop  `json:"stops"`
+	Path  [][2]float64 `json:"path,omitempty"`
+}
+
+func parseRoutePath(raw sql.NullString) [][2]float64 {
+	if !raw.Valid || raw.String == "" {
+		return nil
+	}
+	var pts [][2]float64
+	if err := json.Unmarshal([]byte(raw.String), &pts); err != nil || len(pts) < 2 {
+		return nil
+	}
+	return pts
 }
 
 type stop struct {
@@ -35,7 +47,7 @@ func ListRoutes(db *sql.DB) http.HandlerFunc {
 		defer cancel()
 
 		rows, err := db.QueryContext(ctx, `
-			SELECT r.id, r.name, rs.stop_id, rs.stop_order
+			SELECT r.id, r.name, r.path_json, rs.stop_id, rs.stop_order
 			FROM routes r
 			LEFT JOIN route_stops rs ON rs.route_id = r.id
 			ORDER BY r.id, rs.stop_order`)
@@ -49,18 +61,19 @@ func ListRoutes(db *sql.DB) http.HandlerFunc {
 		routes := []route{}
 		for rows.Next() {
 			var (
-				id     int
-				name   string
-				stopID sql.NullInt64
-				order  sql.NullInt64
+				id       int
+				name     string
+				pathJSON sql.NullString
+				stopID   sql.NullInt64
+				order    sql.NullInt64
 			)
-			if err := rows.Scan(&id, &name, &stopID, &order); err != nil {
+			if err := rows.Scan(&id, &name, &pathJSON, &stopID, &order); err != nil {
 				log.Printf("routes: scan: %v", err)
 				writeError(w, http.StatusInternalServerError, "internal error")
 				return
 			}
 			if len(routes) == 0 || routes[len(routes)-1].ID != id {
-				routes = append(routes, route{ID: id, Name: name, Stops: []routeStop{}})
+				routes = append(routes, route{ID: id, Name: name, Stops: []routeStop{}, Path: parseRoutePath(pathJSON)})
 			}
 			if stopID.Valid {
 				last := &routes[len(routes)-1]

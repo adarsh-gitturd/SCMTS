@@ -11,13 +11,14 @@ import { useAuth } from '../auth/useAuth.js'
 import TripPanel from '../trip/TripPanel.jsx'
 import { useTripRequest } from '../trip/useTripRequest.js'
 import BusMarker from './BusMarker.jsx'
+import CampusLayer from './CampusLayer.jsx'
 import ConnectionStatus from './ConnectionStatus.jsx'
 import FocusBus from './FocusBus.jsx'
 import { isStale } from './liveBusLogic.js'
 import StaticLayer from './StaticLayer.jsx'
 import { useLiveBuses } from './useLiveBuses.js'
 
-const FALLBACK_CENTER = [10.0436, 76.3241]
+const FALLBACK_CENTER = [12.9717, 79.1594] // VIT Vellore campus center
 const STALE_CHECK_MS = 5000
 
 function validStop(s) {
@@ -82,6 +83,7 @@ export default function LiveMap() {
   const [destId, setDestId] = useState(null)
   const [originId, setOriginId] = useState(null) // stop picked in manual mode
   const [focus, setFocus] = useState(null) // { busId, n } for FocusBus
+  const [layers, setLayers] = useState({ buildings: true, roads: false, walkways: false })
   const markersRef = useRef(new Map()) // bus_id -> Leaflet marker
 
   const isStudent = user?.role === 'student'
@@ -110,11 +112,39 @@ export default function LiveMap() {
   }
 
   const bounds = stops.length > 0 ? stops.map((s) => [s.lat, s.lng]) : null
+  const walkFrom = manualOriginId !== null ? stopsById.get(manualOriginId) ?? null : null
+  const walkTo = topRec ? stopsById.get(topRec.board_stop_id) ?? null : null
 
   return (
     <section className="map-wrap">
       <div className="map-bar">
         <ConnectionStatus conn={conn} />
+        <div className="map-layers" role="group" aria-label="Campus map layers">
+          <label>
+            <input
+              type="checkbox"
+              checked={layers.buildings}
+              onChange={(e) => setLayers((l) => ({ ...l, buildings: e.target.checked }))}
+            />{' '}
+            Buildings
+          </label>{' '}
+          <label>
+            <input
+              type="checkbox"
+              checked={layers.roads}
+              onChange={(e) => setLayers((l) => ({ ...l, roads: e.target.checked }))}
+            />{' '}
+            Bus roads
+          </label>{' '}
+          <label>
+            <input
+              type="checkbox"
+              checked={layers.walkways}
+              onChange={(e) => setLayers((l) => ({ ...l, walkways: e.target.checked }))}
+            />{' '}
+            Walkways
+          </label>
+        </div>
         {conn.kind === 'forbidden' && <p className="error">You are not allowed to view live buses.</p>}
         {error && <p className="error">{error}</p>}
       </div>
@@ -162,6 +192,13 @@ export default function LiveMap() {
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               maxZoom={19}
+            />
+            <CampusLayer
+              showBuildings={layers.buildings}
+              showRoads={layers.roads}
+              showWalkways={layers.walkways}
+              walkFrom={walkFrom}
+              walkTo={walkTo}
             />
             <StaticLayer routes={routes} stops={stops} selectedStopId={destId} />
             <BusLayer buses={buses} topBusId={topBusId} clockSkewMs={clockSkewMs} onMarker={registerMarker} />
