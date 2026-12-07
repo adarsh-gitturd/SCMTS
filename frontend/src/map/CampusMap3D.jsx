@@ -30,10 +30,6 @@ function validPath(path) {
 }
 
 function buildMapStyle(dark) {
-  const tileUrl = dark
-    ? 'https://basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png'
-    : 'https://basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png'
-
   return {
     version: 8,
     light: {
@@ -45,9 +41,9 @@ function buildMapStyle(dark) {
     sources: {
       basemap: {
         type: 'raster',
-        tiles: [tileUrl],
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
         tileSize: 256,
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        attribution: '&copy; OpenStreetMap contributors',
       },
       greenery: { type: 'geojson', data: EMPTY_FC },
       trees: { type: 'geojson', data: EMPTY_FC },
@@ -60,7 +56,23 @@ function buildMapStyle(dark) {
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': dark ? '#0b1120' : '#eef2f6' } },
-      { id: 'basemap', type: 'raster', source: 'basemap', paint: { 'raster-opacity': dark ? 0.88 : 0.95 } },
+      {
+        id: 'basemap',
+        type: 'raster',
+        source: 'basemap',
+        paint: dark
+          ? {
+              'raster-opacity': 0.22,
+              'raster-saturation': -0.95,
+              'raster-brightness-max': 0.32,
+              'raster-contrast': 0.25,
+            }
+          : {
+              'raster-opacity': 0.5,
+              'raster-saturation': -0.45,
+              'raster-brightness-min': 0.15,
+            },
+      },
 
       // Campus lawns, parks, stadium turf, water
       {
