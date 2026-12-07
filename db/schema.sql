@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS trips (
     rating        TINYINT UNSIGNED NULL,
     feedback      VARCHAR(500) NULL,
     started_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    boarded_at    TIMESTAMP NULL,
+    boarded_bus_id INT UNSIGNED NULL,
     ended_at      TIMESTAMP NULL,
     start_hour          TINYINT UNSIGNED NULL,  -- 0..23, campus local time
     start_weekday       TINYINT UNSIGNED NULL,  -- ISO: 1=Mon .. 7=Sun
@@ -97,11 +99,28 @@ CREATE TABLE IF NOT EXISTS trips (
     KEY idx_trips_student_started (student_id, started_at),
     KEY idx_trips_route_started (route_id, started_at),
     KEY idx_trips_started (started_at),
-    CONSTRAINT fk_trips_student    FOREIGN KEY (student_id)    REFERENCES users (id)  ON DELETE RESTRICT,
-    CONSTRAINT fk_trips_dest_stop  FOREIGN KEY (dest_stop_id)  REFERENCES stops (id)  ON DELETE RESTRICT,
-    CONSTRAINT fk_trips_bus        FOREIGN KEY (bus_id)        REFERENCES buses (id)  ON DELETE SET NULL,
-    CONSTRAINT fk_trips_route      FOREIGN KEY (route_id)      REFERENCES routes (id) ON DELETE SET NULL,
-    CONSTRAINT fk_trips_board_stop FOREIGN KEY (board_stop_id) REFERENCES stops (id)  ON DELETE SET NULL
+    CONSTRAINT fk_trips_student     FOREIGN KEY (student_id)     REFERENCES users (id)  ON DELETE RESTRICT,
+    CONSTRAINT fk_trips_dest_stop   FOREIGN KEY (dest_stop_id)   REFERENCES stops (id)  ON DELETE RESTRICT,
+    CONSTRAINT fk_trips_bus         FOREIGN KEY (bus_id)         REFERENCES buses (id)  ON DELETE SET NULL,
+    CONSTRAINT fk_trips_boarded_bus FOREIGN KEY (boarded_bus_id) REFERENCES buses (id)  ON DELETE SET NULL,
+    CONSTRAINT fk_trips_route       FOREIGN KEY (route_id)       REFERENCES routes (id) ON DELETE SET NULL,
+    CONSTRAINT fk_trips_board_stop  FOREIGN KEY (board_stop_id)  REFERENCES stops (id)  ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS stop_arrivals (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    bus_id      INT UNSIGNED NOT NULL,
+    route_id    INT UNSIGNED NULL,
+    stop_id     INT UNSIGNED NOT NULL,
+    arrived_at  TIMESTAMP NOT NULL,
+    departed_at TIMESTAMP NULL,
+    dwell_sec   INT UNSIGNED NULL,
+    run_sec     INT UNSIGNED NULL, -- seconds from previous stop departure to this arrival
+    KEY idx_stop_arrivals_bus_arrived (bus_id, arrived_at),
+    KEY idx_stop_arrivals_route_stop (route_id, stop_id, arrived_at),
+    CONSTRAINT fk_stop_arrivals_bus   FOREIGN KEY (bus_id)   REFERENCES buses (id)  ON DELETE CASCADE,
+    CONSTRAINT fk_stop_arrivals_route FOREIGN KEY (route_id) REFERENCES routes (id) ON DELETE SET NULL,
+    CONSTRAINT fk_stop_arrivals_stop  FOREIGN KEY (stop_id)  REFERENCES stops (id)  ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS passenger_logs (

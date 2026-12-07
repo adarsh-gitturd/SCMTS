@@ -29,19 +29,22 @@ type Stop struct {
 	Pos Point
 }
 
-// Route is a route with its stops ordered by stop_order.
+// Route is a route with its stops ordered by stop_order and an optional
+// road-snapped polyline (Path).
 type Route struct {
 	ID    int64
 	Stops []Stop
+	Path  []Point
 }
 
 // Bus combines buses + bus_live. RouteID 0 means no route (buses.route_id NULL).
 type Bus struct {
-	ID       int64
-	RouteID  int64
-	Pos      Point
-	SpeedKmh float64
-	Status   string // on_route | delayed | break | out_of_service
+	ID               int64
+	RouteID          int64
+	Pos              Point
+	SpeedKmh         float64
+	Status           string // on_route | delayed | break | out_of_service
+	PassengersLogged *int   // latest passenger_logs count within 30 min, if any
 }
 
 // Recommendation matches one item of the POST /trip/create response.
@@ -53,6 +56,7 @@ type Recommendation struct {
 	EtaMinutes  int    `json:"eta_minutes"`
 	RideMinutes int    `json:"ride_minutes,omitempty"`
 	EtaSource   string `json:"eta_source,omitempty"`
+	Crowding    string `json:"crowding,omitempty"` // low | moderate | high
 	Rank        int    `json:"rank"`
 }
 
@@ -95,9 +99,26 @@ func Rank(origin Point, destinationStopID int64, buses []Bus, routes []Route) []
 			continue
 		}
 		board := route.Stops[boardIdx]
+		dest := route.Stops[destIdx]
 
-		distanceM := int(math.Round(Haversine(b.Pos, board.Pos)))
-		rideDistM := int(math.Round(RouteDistanceM(route.Stops, boardIdx, destIdx)))
+		var distanceM, rideDistM int
+		if len(route.Path) >= 2 {
+			sBoard, totalLen := ProjectAlongPath(route.Path, board.Pos)
+			sDest, _ := ProjectAlongPath(route.Path, dest.Pos)
+			sBus, _ := ProjectAlongPath(route.Path, b.Pos)
+			if sBus <= sBoard {
+				distanceM = int(math.Round(sBoard - sBus))
+			} else {
+				// Bus already passed the boarding stop on the outbound leg; estimate
+				// turnaround distance along the ping-pong route.
+				distanceM = int(math.Round((totalLen - sBus) + (totalLen - sBoard)))
+			}
+			rideDistM = int(math.Round(math.Max(0, sDest-sBoard)))
+		} else {
+			distanceM = int(math.Round(Haversine(b.Pos, board.Pos)))
+			rideDistM = int(math.Round(RouteDistanceM(route.Stops, boardIdx, destIdx)))
+		}
+
 		recs = append(recs, Recommendation{
 			BusID:       b.ID,
 			RouteID:     route.ID,
@@ -106,6 +127,7 @@ func Rank(origin Point, destinationStopID int64, buses []Bus, routes []Route) []
 			EtaMinutes:  etaMinutes(distanceM, b.SpeedKmh),
 			RideMinutes: etaMinutes(rideDistM, defaultSpeedKmh),
 			EtaSource:   "rule",
+			Crowding:    crowdingLevel(b.PassengersLogged),
 		})
 	}
 
@@ -169,6 +191,65 @@ func RouteDistanceM(stops []Stop, fromIdx, toIdx int) float64 {
 		total += Haversine(stops[i].Pos, stops[i+1].Pos)
 	}
 	return total
+}
+
+// crowdingLevel maps a recent passenger count to low/moderate/high ("" if unknown).
+func crowdingLevel(passengers *int) string {
+	if passengers == nil {
+		return ""
+	}
+	switch {
+	case *passengers < 15:
+		return "low"
+	case *passengers <= 30:
+		return "moderate"
+	default:
+		return "high"
+	}
+}
+
+// ProjectAlongPath projects point p onto polyline path and returns
+// (distanceFromStartM, totalPathLengthM). Uses local equirectangular projection
+// per segment for accurate sub-meter campus localization.
+func ProjectAlongPath(path []Point, p Point) (float64, float64) {
+	if len(path) < 2 {
+		return 0, 0
+	}
+	cosLat := math.Cos(p.Lat * math.Pi / 180)
+	toXY := func(pt Point) (float64, float64) {
+		return (pt.Lng - p.Lng) * cosLat * (math.Pi / 180) * earthRadiusM,
+			(pt.Lat - p.Lat) * (math.Pi / 180) * earthRadiusM
+	}
+
+	var totalLen, bestAlong float64
+	bestDistSq := math.Inf(1)
+
+	for i := 0; i < len(path)-1; i++ {
+		segLen := Haversine(path[i], path[i+1])
+		ax, ay := toXY(path[i])
+		bx, by := toXY(path[i+1])
+		dx, dy := bx-ax, by-ay
+		lenSq := dx*dx + dy*dy
+
+		var t float64
+		if lenSq > 0 {
+			// p is at origin (0, 0) in local XY coordinates.
+			t = (-ax*dx - ay*dy) / lenSq
+			if t < 0 {
+				t = 0
+			} else if t > 1 {
+				t = 1
+			}
+		}
+		px, py := ax+t*dx, ay+t*dy
+		dSq := px*px + py*py
+		if dSq < bestDistSq {
+			bestDistSq = dSq
+			bestAlong = totalLen + t*segLen
+		}
+		totalLen += segLen
+	}
+	return bestAlong, totalLen
 }
 
 // etaMinutes converts a distance to whole minutes (rounded up).

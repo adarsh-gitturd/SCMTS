@@ -1,9 +1,16 @@
 import { memo, useEffect, useState } from 'react'
+import { api } from '../api/client.js'
 import { STATUS_INFO } from '../map/busIcons.js'
 import { stopLabel } from '../trip/tripLogic.js'
 import { cardView, clockHHMM, etaText, formatDistance, liveStatus, routeLabel } from './advisorLogic.js'
 
 const STALE_CHECK_MS = 5000
+
+const CROWDING_LABEL = {
+  low: 'Low crowding',
+  moderate: 'Moderate load',
+  high: 'Crowded',
+}
 
 // Recommended bus + alternatives for the current trip result (state.result).
 // liveTop = the top bus from useLiveBuses (or undefined); it only changes when that
@@ -33,12 +40,23 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 
             <p>Board at {stopLabel(stopsById, top.board_stop_id)}</p>
             <p>
               ETA {etaText(top.eta_minutes)}
-              {top.eta_source === 'ml' ? ' (AI)' : ''}, bus {formatDistance(top.distance_m)} from the stop{' '}
+              {top.eta_source === 'ml' ? ' (AI)' : ''}
+              {Number.isInteger(top.ride_minutes) && top.ride_minutes > 0 ? ` · ~${top.ride_minutes} min ride` : ''},
+              bus {formatDistance(top.distance_m)} away{' '}
               <span className="advisor__asof">(as of {clockHHMM(result.received_at)})</span>
             </p>
+            {top.crowding && (
+              <p>
+                <span className={`crowding-pill crowding-pill--${top.crowding}`}>
+                  {CROWDING_LABEL[top.crowding]}
+                </span>
+              </p>
+            )}
           </>
         )}
       </div>
+
+      {top && <BoardButton key={result.trip_id} tripId={result.trip_id} busId={top.bus_id} />}
 
       {top && <TopLive bus={liveTop} busId={top.bus_id} clockSkewMs={clockSkewMs} onShowBus={onShowBus} />}
 
@@ -90,6 +108,43 @@ function TopLive({ bus, busId, clockSkewMs = 0, onShowBus }) {
         Show bus {busId} on map
       </button>
     </>
+  )
+}
+
+function BoardButton({ tripId, busId }) {
+  const [state, setState] = useState({ phase: 'idle', time: null, error: null })
+
+  async function confirm() {
+    if (state.phase === 'sending' || state.phase === 'done') return
+    setState({ phase: 'sending', time: null, error: null })
+    try {
+      const data = await api.post(`/trip/${tripId}/board`, { bus_id: busId })
+      const ts = data?.boarded_at ? Date.parse(data.boarded_at) : Date.now()
+      setState({ phase: 'done', time: Number.isFinite(ts) ? ts : Date.now(), error: null })
+    } catch (err) {
+      if (err?.status === 409) {
+        setState({ phase: 'done', time: Date.now(), error: null })
+      } else if (err?.status !== 401) {
+        setState({ phase: 'idle', time: null, error: 'Could not confirm boarding. Try again.' })
+      }
+    }
+  }
+
+  if (state.phase === 'done') {
+    return (
+      <p className="advisor__boarded" role="status">
+        ✓ Boarded Shuttle #{busId} at {clockHHMM(state.time)}
+      </p>
+    )
+  }
+
+  return (
+    <div className="advisor__board-wrap">
+      <button type="button" className="btn-board" disabled={state.phase === 'sending'} onClick={confirm}>
+        {state.phase === 'sending' ? 'Confirming…' : `I Boarded Shuttle #${busId}`}
+      </button>
+      {state.error && <p className="error">{state.error}</p>}
+    </div>
   )
 }
 

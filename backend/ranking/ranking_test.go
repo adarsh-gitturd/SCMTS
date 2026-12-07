@@ -149,6 +149,34 @@ func TestRankTooFarFromStops(t *testing.T) {
 	}
 }
 
+func TestRankAlongRoutePassedStopAndCrowding(t *testing.T) {
+	// Route with road path s1 -> s2 -> s3 -> s4 (~3336 m total).
+	r := Route{
+		ID:    1,
+		Stops: []Stop{s1, s2, s3, s4},
+		Path:  []Point{s1.Pos, s2.Pos, s3.Pos, s4.Pos},
+	}
+	lowP := 8
+	highP := 38
+	buses := []Bus{
+		// Bus 1 is 222 m BEFORE s2 (approaching) with high crowding.
+		{ID: 1, RouteID: 1, Pos: Point{13.008, 80.000}, SpeedKmh: 20, Status: "on_route", PassengersLogged: &highP},
+		// Bus 2 is only 111 m PAST s2 (already passed!) with low crowding: turnaround distance is much longer!
+		{ID: 2, RouteID: 1, Pos: Point{13.011, 80.000}, SpeedKmh: 20, Status: "on_route", PassengersLogged: &lowP},
+	}
+	got := Rank(originNearS2, 4, buses, []Route{r})
+	if len(got) != 2 {
+		t.Fatalf("got %d recs, want 2", len(got))
+	}
+	// Approaching Bus 1 must beat already-passed Bus 2 despite Bus 2 being closer in straight-line distance.
+	if got[0].BusID != 1 || got[0].Crowding != "high" {
+		t.Errorf("rank 1 = %+v, want Bus 1 (high crowding)", got[0])
+	}
+	if got[1].BusID != 2 || got[1].Crowding != "low" || got[1].DistanceM <= 3000 {
+		t.Errorf("rank 2 = %+v, want Bus 2 (low crowding, turnaround distance > 3000m)", got[1])
+	}
+}
+
 func TestIsRecommendable(t *testing.T) {
 	tests := []struct {
 		status string

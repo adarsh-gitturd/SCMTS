@@ -63,8 +63,15 @@ Errors: 400 bad JSON / missing fields / lat-lng out of range, 401 no/invalid tok
 `recommendations` is `[]` when no bus qualifies (trip is still stored, bus/route/board stop NULL).
 Req:  `{ "origin": {"lat": 13.01, "lng": 80.23}, "destination": {"stop_id": 5} }`
 Res 201:
-`{ "trip_id": 42, "recommendations": [ { "bus_id": 7, "route_id": 1, "eta_minutes": 6, "ride_minutes": 8, "eta_source": "rule", "board_stop_id": 3, "distance_m": 850, "rank": 1 } ] }`
-`eta_source` is `"ml"` when refined by the Phase 5 ETA model (`ETA_MODEL_PATH`), or `"rule"` when using the rule-based fallback. Routes whose nearest stop is more than 1000 m from `origin` are skipped.
+`{ "trip_id": 42, "recommendations": [ { "bus_id": 7, "route_id": 1, "eta_minutes": 6, "ride_minutes": 8, "eta_source": "rule", "crowding": "low", "board_stop_id": 3, "distance_m": 850, "rank": 1 } ] }`
+`eta_source` is `"ml"` when refined by the Phase 5 ETA model (`ETA_MODEL_PATH`), or `"rule"` when using the rule-based fallback. `crowding` (`low` | `moderate` | `high`) is omitted when no passenger count was logged in the last 30 minutes. When a route has a road-snapped `path_json`, distances are projected along the route polyline (accounting for buses that already passed the boarding stop). Routes whose nearest stop is more than 1000 m from `origin` are skipped.
+
+### POST /trip/{id}/board  (UPDATE D3)
+**Roles:** student (own trips only).
+Records explicit boarding confirmation (Phase 6 intent-to-boarding validation).
+Req (optional): `{ "bus_id": 7 }` (defaults to the trip's recommended `bus_id` if omitted)
+Res 200: `{ "trip_id": 42, "boarded_at": "2026-12-07T16:30:00Z" }`
+Res 400: invalid id / JSON / unknown `bus_id`. Res 401/403. Res 404: `trip not found`. Res 409: `trip already boarded`.
 
 ### PATCH /trip/{id}/complete  (UPDATE D3)
 **Roles:** student (own trips only).

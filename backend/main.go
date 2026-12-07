@@ -15,6 +15,7 @@ import (
 
 	"scmts/backend/auth"
 	"scmts/backend/eta"
+	"scmts/backend/geofence"
 	"scmts/backend/handlers"
 	"scmts/backend/hub"
 	"scmts/backend/wsticket"
@@ -64,6 +65,11 @@ func main() {
 	defer stopHub()
 	go busHub.Run(hubCtx)
 
+	// Automated stop-geofence arrival & dwell detector (Phase 6 ground truth).
+	geoCtx, stopGeo := context.WithCancel(context.Background())
+	defer stopGeo()
+	go geofence.RunMonitor(geoCtx, db, 3*time.Second)
+
 	login, err := handlers.Login(db)
 	if err != nil {
 		log.Fatalf("auth: %v", err)
@@ -90,6 +96,7 @@ func main() {
 
 			student := api.With(auth.RequireRole("student"))
 			student.Post("/trip/create", handlers.CreateTrip(db, cfg.CampusLoc, etaModel))
+			student.Post("/trip/{id}/board", handlers.BoardTrip(db))
 			student.Patch("/trip/{id}/complete", handlers.CompleteTrip(db))
 			student.Get("/trips", handlers.ListTrips(db))
 
@@ -147,6 +154,7 @@ func main() {
 	// Shutdown ignores hijacked (WebSocket) connections: stop the hub, which
 	// closes every client, then wait for the handlers to finish.
 	stopHub()
+	stopGeo()
 	if err := busHub.Wait(ctx); err != nil {
 		log.Printf("shutdown: websockets: %v", err)
 	}

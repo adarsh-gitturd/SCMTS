@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"sort"
@@ -293,10 +294,14 @@ func CompleteTrip(db *sql.DB) http.HandlerFunc {
 	}
 }
 
-// loadRankingBuses reads the same bus + live data as GET /buses.
+// loadRankingBuses reads the same bus + live data as GET /buses, plus the
+// latest passenger count logged within the last 30 minutes for each bus.
 func loadRankingBuses(ctx context.Context, tx *sql.Tx) ([]ranking.Bus, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT b.id, b.route_id, l.lat, l.lng, l.speed, l.status
+		SELECT b.id, b.route_id, l.lat, l.lng, l.speed, l.status,
+		       (SELECT p.count FROM passenger_logs p
+		        WHERE p.bus_id = b.id AND p.logged_at >= CURRENT_TIMESTAMP - INTERVAL 30 MINUTE
+		        ORDER BY p.logged_at DESC, p.id DESC LIMIT 1) AS passengers
 		FROM buses b
 		JOIN bus_live l ON l.bus_id = b.id
 		ORDER BY b.id`)
@@ -308,26 +313,33 @@ func loadRankingBuses(ctx context.Context, tx *sql.Tx) ([]ranking.Bus, error) {
 	var buses []ranking.Bus
 	for rows.Next() {
 		var (
-			b       ranking.Bus
-			routeID sql.NullInt64
+			b          ranking.Bus
+			routeID    sql.NullInt64
+			passengers sql.NullInt64
 		)
-		if err := rows.Scan(&b.ID, &routeID, &b.Pos.Lat, &b.Pos.Lng, &b.SpeedKmh, &b.Status); err != nil {
+		if err := rows.Scan(&b.ID, &routeID, &b.Pos.Lat, &b.Pos.Lng, &b.SpeedKmh, &b.Status, &passengers); err != nil {
 			return nil, err
 		}
 		if routeID.Valid {
 			b.RouteID = routeID.Int64
+		}
+		if passengers.Valid {
+			p := int(passengers.Int64)
+			b.PassengersLogged = &p
 		}
 		buses = append(buses, b)
 	}
 	return buses, rows.Err()
 }
 
-// loadRankingRoutes reads every route's stops with coordinates, in stop order.
+// loadRankingRoutes reads every route's stops with coordinates in stop order,
+// plus its optional road-snapped polyline (routes.path_json).
 func loadRankingRoutes(ctx context.Context, tx *sql.Tx) ([]ranking.Route, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT rs.route_id, s.id, s.lat, s.lng
+		SELECT rs.route_id, r.path_json, s.id, s.lat, s.lng
 		FROM route_stops rs
-		JOIN stops s ON s.id = rs.stop_id
+		JOIN routes r ON r.id = rs.route_id
+		JOIN stops s  ON s.id = rs.stop_id
 		ORDER BY rs.route_id, rs.stop_order`)
 	if err != nil {
 		return nil, err
@@ -337,14 +349,22 @@ func loadRankingRoutes(ctx context.Context, tx *sql.Tx) ([]ranking.Route, error)
 	var routes []ranking.Route
 	for rows.Next() {
 		var (
-			routeID int64
-			s       ranking.Stop
+			routeID  int64
+			pathJSON sql.NullString
+			s        ranking.Stop
 		)
-		if err := rows.Scan(&routeID, &s.ID, &s.Pos.Lat, &s.Pos.Lng); err != nil {
+		if err := rows.Scan(&routeID, &pathJSON, &s.ID, &s.Pos.Lat, &s.Pos.Lng); err != nil {
 			return nil, err
 		}
 		if len(routes) == 0 || routes[len(routes)-1].ID != routeID {
-			routes = append(routes, ranking.Route{ID: routeID})
+			var pathPts []ranking.Point
+			if raw := parseRoutePath(pathJSON); len(raw) >= 2 {
+				pathPts = make([]ranking.Point, len(raw))
+				for i, c := range raw {
+					pathPts[i] = ranking.Point{Lat: c[0], Lng: c[1]}
+				}
+			}
+			routes = append(routes, ranking.Route{ID: routeID, Path: pathPts})
 		}
 		last := &routes[len(routes)-1]
 		last.Stops = append(last.Stops, s)
@@ -360,12 +380,19 @@ func refineRecommendations(m *eta.Model, recs []ranking.Recommendation, buses []
 	copy(out, recs)
 	for i := range out {
 		status, _ := liveStatus(buses, out[i].BusID)
+		pax := -1
+		for _, b := range buses {
+			if b.ID == out[i].BusID && b.PassengersLogged != nil {
+				pax = *b.PassengersLogged
+				break
+			}
+		}
 		pred, ok := m.PredictETA(eta.Features{
 			RouteID:      out[i].RouteID,
 			StartHour:    hour,
 			StartWeekday: weekday,
 			BusStatus:    status,
-			Passengers:   -1,
+			Passengers:   pax,
 			BaseETAMin:   float64(out[i].EtaMinutes),
 		})
 		if ok {
@@ -386,4 +413,101 @@ func refineRecommendations(m *eta.Model, recs []ranking.Recommendation, buses []
 		out[i].Rank = i + 1
 	}
 	return out
+}
+
+type boardTripRequest struct {
+	BusID *int64 `json:"bus_id"`
+}
+
+type boardTripResponse struct {
+	TripID    int64  `json:"trip_id"`
+	BoardedAt string `json:"boarded_at"`
+}
+
+// BoardTrip records explicit student boarding confirmation on a started trip
+// (Phase 6 / Novelty 5: intent-to-boarding validation). Each trip can be
+// confirmed as boarded at most once.
+// POST /api/trip/{id}/board
+func BoardTrip(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		studentID, _, ok := auth.UserFromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+
+		tripID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+		if err != nil || tripID <= 0 {
+			writeError(w, http.StatusBadRequest, "id must be a positive integer")
+			return
+		}
+
+		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+		var req boardTripRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeError(w, http.StatusBadRequest, "invalid JSON body")
+			return
+		}
+		if req.BusID != nil && *req.BusID <= 0 {
+			writeError(w, http.StatusBadRequest, "bus_id must be a positive integer")
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+
+		var busIDArg any
+		if req.BusID != nil {
+			busIDArg = *req.BusID
+		}
+
+		now := time.Now().UTC()
+		res, err := db.ExecContext(ctx, `
+			UPDATE trips
+			SET boarded_at = ?, boarded_bus_id = COALESCE(?, bus_id)
+			WHERE id = ? AND student_id = ? AND boarded_at IS NULL`,
+			now, busIDArg, tripID, studentID)
+		if isMySQLErr(err, mysqlErrNoReferencedRow) {
+			writeError(w, http.StatusBadRequest, "unknown bus_id")
+			return
+		}
+		if err != nil {
+			log.Printf("trips: board update: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+
+		n, err := res.RowsAffected()
+		if err != nil {
+			log.Printf("trips: board rows affected: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		if n == 1 {
+			writeJSON(w, http.StatusOK, boardTripResponse{
+				TripID:    tripID,
+				BoardedAt: now.Format(time.RFC3339),
+			})
+			return
+		}
+
+		var boardedAt sql.NullTime
+		err = db.QueryRowContext(ctx,
+			`SELECT boarded_at FROM trips WHERE id = ? AND student_id = ?`,
+			tripID, studentID).Scan(&boardedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "trip not found")
+			return
+		}
+		if err != nil {
+			log.Printf("trips: board lookup: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		if boardedAt.Valid {
+			writeError(w, http.StatusConflict, "trip already boarded")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal error")
+	}
 }

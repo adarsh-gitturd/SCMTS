@@ -44,6 +44,7 @@ export function parseTripResponse(data, destStopId) {
       }
       if (Number.isInteger(r.ride_minutes) && r.ride_minutes >= 0) item.ride_minutes = r.ride_minutes
       if (r.eta_source === 'ml' || r.eta_source === 'rule') item.eta_source = r.eta_source
+      if (r.crowding === 'low' || r.crowding === 'moderate' || r.crowding === 'high') item.crowding = r.crowding
       return item
     }),
   }
