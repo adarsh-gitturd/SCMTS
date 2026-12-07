@@ -2024,3 +2024,29 @@ button:disabled {
   color: #64748b;
   text-transform: capitalize;
 }
+
+/* Floating VIT Vellore 3D Landmark Labels */
+.vit-landmark {
+  pointer-events: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transform: translateY(-6px);
+}
+
+.vit-landmark--dark {
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.vit-landmark--light {
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}

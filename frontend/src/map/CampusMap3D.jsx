@@ -11,6 +11,19 @@ const DEFAULT_ZOOM = 15.65
 const PITCH_3D = 56
 const BEARING_3D = -18
 
+const VIT_LANDMARKS = [
+  { name: 'Main Gate', lng: 79.155678, lat: 12.968355 },
+  { name: 'Anna Auditorium', lng: 79.155674, lat: 12.969946 },
+  { name: 'Central Library', lng: 79.156858, lat: 12.969328 },
+  { name: 'Technology Tower (TT)', lng: 79.160199, lat: 12.970874 },
+  { name: 'Silver Jubilee Tower (SJT)', lng: 79.163211, lat: 12.971476 },
+  { name: 'Pearl Research Park (PRP)', lng: 79.166278, lat: 12.971254 },
+  { name: 'MGB', lng: 79.167931, lat: 12.972075 },
+  { name: "Men's Hostels", lng: 79.162216, lat: 12.973551 },
+  { name: "Ladies' Hostels", lng: 79.159508, lat: 12.968366 },
+  { name: 'Outdoor Stadium', lng: 79.160074, lat: 12.975971 },
+]
+
 const ROUTE_PALETTE_DARK = ['#38bdf8', '#a78bfa', '#2dd4bf', '#f472b6', '#fbbf24', '#60a5fa']
 const ROUTE_PALETTE_LIGHT = ['#2563eb', '#7c3aed', '#0d9488', '#db2777', '#d97706', '#0284c7']
 
@@ -348,8 +361,20 @@ export default function CampusMap3D({
     })
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
 
-    map.on('load', () => {
-      setMapReady(true)
+    const markReady = () => setMapReady(true)
+    map.on('style.load', markReady)
+    map.on('load', markReady)
+    if (map.isStyleLoaded()) markReady()
+    map.on('error', (e) => {
+      if (e?.error?.message) console.warn('[CampusMap3D]', e.error.message)
+    })
+
+    // Crisp floating VIT Vellore landmark pills
+    const landmarkMarkers = VIT_LANDMARKS.map((lm) => {
+      const el = document.createElement('div')
+      el.className = `vit-landmark vit-landmark--${dark ? 'dark' : 'light'}`
+      el.textContent = lm.name
+      return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([lm.lng, lm.lat]).addTo(map)
     })
 
     // Clickable 3D buildings popup
@@ -391,6 +416,7 @@ export default function CampusMap3D({
     const markers = markersRef.current
     return () => {
       setMapReady(false)
+      for (const lm of landmarkMarkers) lm.remove()
       for (const rec of markers.values()) rec.marker.remove()
       markers.clear()
       map.remove()
@@ -400,20 +426,20 @@ export default function CampusMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dark])
 
-  // 3. Smooth 2D / 3D pitch toggle.
+  // 3. Smooth 2D / 3D pitch toggle (works immediately without waiting for network tiles).
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady) return
-    map.easeTo({ pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 700 })
-  }, [is3D, mapReady])
+    if (!map) return
+    map.easeTo({ pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 650 })
+  }, [is3D])
 
   // 4. Recenter camera on VIT Vellore.
   useEffect(() => {
     if (!recenterSignal) return
     const map = mapRef.current
-    if (!map || !mapReady) return
-    map.flyTo({ center: VIT_CENTER, zoom: DEFAULT_ZOOM, pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 900 })
-  }, [recenterSignal, is3D, mapReady])
+    if (!map) return
+    map.flyTo({ center: VIT_CENTER, zoom: DEFAULT_ZOOM, pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 850 })
+  }, [recenterSignal, is3D])
 
   // 5. Push static VIT campus GeoJSON sources + toggle visibility.
   useEffect(() => {
@@ -505,7 +531,7 @@ export default function CampusMap3D({
   // 8. Smooth gliding bus markers (requestAnimationFrame interpolation).
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady) return
+    if (!map) return
 
     const now = Date.now() + clockSkewMs
     const perfNow = performance.now()
