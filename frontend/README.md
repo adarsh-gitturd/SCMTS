@@ -1,16 +1,27 @@
-# React + Vite
+# SCMTS Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + Vite + Leaflet single-page application for the Smart Campus Mobility Transportation System.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install      # install dependencies
+npm run dev      # start dev server on http://localhost:5173 (proxies /api, /auth, /ws to :8080)
+npm run build    # production build to dist/
+npm run lint     # run oxlint
+```
 
-## React Compiler
+Run pure-logic self-checks with Node:
+```sh
+for f in src/**/*.check.js; do node "$f"; done
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Structure
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- `src/api/` — shared `fetch` client and error handling
+- `src/auth/` — JWT session management and route guards
+- `src/pages/` — login and student home page
+- `src/map/` — live Leaflet map and `/ws/buses` WebSocket hook (with server-clock skew adjustment)
+- `src/trip/`, `src/advisor/`, `src/alerts/`, `src/history/` — student trip request, advisor card, alerts strip, and rating history
+- `src/driver/` — driver shift, GPS broadcast, status, and passenger count UI
+- `src/admin/` — lazy-loaded admin pages for stops, routes, buses, fleet overview, and analytics

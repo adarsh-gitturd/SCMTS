@@ -111,8 +111,8 @@ See docs/TASKS.md.
 
 ## Not in MVP
 Saved places (/places), alerts table and GET /alerts (MVP derives alerts in the frontend),
-admin bus CRUD (/admin/buses), admin analytics (/admin/analytics/*), driver GPS over
-WebSocket (/ws/driver; MVP uses POST /driver/location).
+driver GPS over WebSocket (/ws/driver; MVP uses POST /driver/location), live third-party
+traffic API.
 
 ## Out of scope (future)
 Digital twin simulation, RFID/NFC boarding, payments, multi-campus support.
