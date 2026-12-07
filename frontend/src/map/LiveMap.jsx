@@ -115,35 +115,56 @@ export default function LiveMap() {
   const walkFrom = manualOriginId !== null ? stopsById.get(manualOriginId) ?? null : null
   const walkTo = topRec ? stopsById.get(topRec.board_stop_id) ?? null : null
 
+  const fleetCounts = useMemo(() => {
+    let onRoute = 0
+    let delayed = 0
+    let other = 0
+    for (const b of buses.values()) {
+      if (b.status === 'on_route') onRoute += 1
+      else if (b.status === 'delayed') delayed += 1
+      else other += 1
+    }
+    return { total: buses.size, onRoute, delayed, other }
+  }, [buses])
+
   return (
     <section className="map-wrap">
       <div className="map-bar">
-        <ConnectionStatus conn={conn} />
+        <div className="map-bar__left">
+          <ConnectionStatus conn={conn} />
+          {fleetCounts.total > 0 && (
+            <div className="fleet-pills" aria-label="Live shuttle summary">
+              <span className="fleet-pill fleet-pill--active">{fleetCounts.onRoute} on route</span>
+              {fleetCounts.delayed > 0 && <span className="fleet-pill fleet-pill--delayed">{fleetCounts.delayed} delayed</span>}
+              {fleetCounts.other > 0 && <span className="fleet-pill fleet-pill--idle">{fleetCounts.other} parked</span>}
+            </div>
+          )}
+        </div>
         <div className="map-layers" role="group" aria-label="Campus map layers">
-          <label>
-            <input
-              type="checkbox"
-              checked={layers.buildings}
-              onChange={(e) => setLayers((l) => ({ ...l, buildings: e.target.checked }))}
-            />{' '}
+          <button
+            type="button"
+            className={`layer-chip${layers.buildings ? ' layer-chip--on' : ''}`}
+            aria-pressed={layers.buildings}
+            onClick={() => setLayers((l) => ({ ...l, buildings: !l.buildings }))}
+          >
             Buildings
-          </label>{' '}
-          <label>
-            <input
-              type="checkbox"
-              checked={layers.roads}
-              onChange={(e) => setLayers((l) => ({ ...l, roads: e.target.checked }))}
-            />{' '}
+          </button>
+          <button
+            type="button"
+            className={`layer-chip${layers.roads ? ' layer-chip--on' : ''}`}
+            aria-pressed={layers.roads}
+            onClick={() => setLayers((l) => ({ ...l, roads: !l.roads }))}
+          >
             Bus roads
-          </label>{' '}
-          <label>
-            <input
-              type="checkbox"
-              checked={layers.walkways}
-              onChange={(e) => setLayers((l) => ({ ...l, walkways: e.target.checked }))}
-            />{' '}
+          </button>
+          <button
+            type="button"
+            className={`layer-chip${layers.walkways ? ' layer-chip--on' : ''}`}
+            aria-pressed={layers.walkways}
+            onClick={() => setLayers((l) => ({ ...l, walkways: !l.walkways }))}
+          >
             Walkways
-          </label>
+          </button>
         </div>
         {conn.kind === 'forbidden' && <p className="error">You are not allowed to view live buses.</p>}
         {error && <p className="error">{error}</p>}
@@ -204,6 +225,20 @@ export default function LiveMap() {
             <BusLayer buses={buses} topBusId={topBusId} clockSkewMs={clockSkewMs} onMarker={registerMarker} />
             <FocusBus focus={focus} markers={markersRef} />
           </MapContainer>
+          <div className="map-legend" aria-label="Map legend">
+            <span>
+              <i className="legend-dot legend-dot--on_route" /> On route
+            </span>
+            <span>
+              <i className="legend-dot legend-dot--delayed" /> Delayed
+            </span>
+            <span>
+              <i className="legend-dot legend-dot--oos" /> Off duty
+            </span>
+            <span>
+              <i className="legend-line legend-line--walk" /> Walk path
+            </span>
+          </div>
         </div>
       )}
     </section>

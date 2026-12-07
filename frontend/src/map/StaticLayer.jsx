@@ -1,8 +1,14 @@
-import { memo } from 'react'
+import { Fragment, memo } from 'react'
 import { CircleMarker, Polyline, Popup } from 'react-leaflet'
 
-const STOP = { color: '#333', weight: 2, fillColor: '#fff', fillOpacity: 1 }
-const SELECTED_STOP = { color: '#e65100', weight: 4, fillColor: '#ffcc80', fillOpacity: 1 }
+const STOP = { color: '#1e293b', weight: 2, fillColor: '#ffffff', fillOpacity: 1 }
+const SELECTED_STOP = { color: '#ea580c', weight: 3, fillColor: '#fed7aa', fillOpacity: 1 }
+
+const ROUTE_COLORS = ['#2563eb', '#7c3aed', '#0d9488', '#db2777', '#d97706', '#0284c7']
+
+function routeColor(id) {
+  return ROUTE_COLORS[Math.abs((id ?? 1) - 1) % ROUTE_COLORS.length]
+}
 
 function validPath(path) {
   return (
@@ -27,25 +33,32 @@ function StaticLayer({ routes, stops, selectedStopId }) {
             .map((rs) => byId.get(rs.stop_id))
             .filter(Boolean)
             .map((s) => [s.lat, s.lng])
-      return { id: r.id, name: r.name, points }
+      return { id: r.id, name: r.name, color: routeColor(r.id), points }
     })
     .filter((l) => l.points.length >= 2)
 
   return (
     <>
       {lines.map((l) => (
-        <Polyline key={l.id} positions={l.points} pathOptions={{ color: '#1f5fbf', weight: 4, opacity: 0.6 }}>
-          <Popup>{l.name}</Popup>
-        </Polyline>
+        <Fragment key={l.id}>
+          <Polyline positions={l.points} pathOptions={{ color: '#ffffff', weight: 7, opacity: 0.75 }} interactive={false} />
+          <Polyline positions={l.points} pathOptions={{ color: l.color, weight: 4, opacity: 0.85 }}>
+            <Popup>
+              <strong>{l.name}</strong>
+            </Popup>
+          </Polyline>
+        </Fragment>
       ))}
       {stops.map((s) => (
         <CircleMarker
           key={s.id}
           center={[s.lat, s.lng]}
-          radius={s.id === selectedStopId ? 10 : 6}
+          radius={s.id === selectedStopId ? 9 : 5.5}
           pathOptions={s.id === selectedStopId ? SELECTED_STOP : STOP}
         >
-          <Popup>{s.name}</Popup>
+          <Popup>
+            <strong>{s.name}</strong>
+          </Popup>
         </CircleMarker>
       ))}
     </>

@@ -11,18 +11,24 @@ export default function HomePage() {
   if (home !== '/') return <Navigate to={home} replace />
 
   return (
-    <main className="app">
-      <header className="app-header">
-        <h1>
-          Hello, {user.name} ({user.role})
-        </h1>
+    <main className="app app--student">
+      <header className="app-header app-header--student">
+        <div className="brand">
+          <span className="brand__badge" aria-hidden="true">
+            VIT
+          </span>
+          <div className="brand__text">
+            <h1>SCMTS Live Transit</h1>
+            <span className="brand__sub">VIT Vellore Campus · {user.name}</span>
+          </div>
+        </div>
         <div className="app-header__actions">
           {user.role === 'student' && (
-            <Link to="/history" className="nav-link">
+            <Link to="/history" className="nav-pill">
               Trip history
             </Link>
           )}
-          <button type="button" onClick={logout}>
+          <button type="button" className="btn-ghost" onClick={logout}>
             Logout
           </button>
         </div>

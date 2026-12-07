@@ -14,20 +14,23 @@ function BusMarker({ bus, stale, highlight = false, onMarker }) {
     <Marker
       ref={onMarker ? (m) => onMarker(bus.bus_id, m) : undefined}
       position={[bus.lat, bus.lng]}
-      icon={busIcon(bus.status, stale, highlight)}
+      icon={busIcon(bus.status, stale, highlight, bus.bus_id)}
       zIndexOffset={highlight ? 1000 : 0}
       title={label}
       alt={label}
     >
       <Popup>
-        <strong>Bus {bus.bus_id}</strong>
-        <br />
-        Status: {info.label}
-        {stale && ' (stale)'}
-        <br />
-        Speed: {bus.speed === null ? 'n/a' : `${Math.round(bus.speed)} km/h`}
-        <br />
-        Updated: {new Date(bus.ts).toLocaleTimeString()}
+        <div className="bus-popup">
+          <div className="bus-popup__head">
+            <strong>Shuttle #{bus.bus_id}</strong>
+            <span className={`status-pill status-pill--${bus.status}`}>{info.label}</span>
+          </div>
+          {stale && <div className="bus-popup__stale">Not reporting recently</div>}
+          <div className="bus-popup__meta">
+            <span>Speed: {bus.speed === null ? 'n/a' : `${Math.round(bus.speed)} km/h`}</span>
+            <span>Updated: {new Date(bus.ts).toLocaleTimeString()}</span>
+          </div>
+        </div>
       </Popup>
     </Marker>
   )

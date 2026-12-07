@@ -27,23 +27,40 @@ VIT_STOPS = [
     (9, "Mahatma Gandhi Block (MGB)", 12.972075, 79.167931),
     (10, "Men's Hostel West (Enzo / J Block)", 12.972099, 79.159133),
     (11, "Men's Hostel Central (Food Mall)", 12.972533, 79.162216),
-    (12, "Men's Hostel East (P/Q/R/S/T Blocks)", 12.973551, 79.164658),
+    (12, "Men's Hostel East (P/Q/R Blocks)", 12.973551, 79.164658),
+    (13, "CDMM & Health Centre", 12.969544, 79.154658),
+    (14, "3A Gate (South Campus)", 12.967633, 79.158526),
+    (15, "Men's Hostel North (B & F Blocks)", 12.974514, 79.157498),
+    (16, "Outdoor Stadium", 12.975971, 79.160074),
+    (17, "Men's Hostel Far East (S & T Blocks)", 12.974779, 79.165806),
 ]
 
 VIT_ROUTES = [
-    (1, "Shuttle 1 - Main Gate to PRP & MGB", [1, 2, 6, 7, 8, 9]),
-    (2, "Shuttle 2 - Men's Hostels to Academic", [12, 11, 10, 6, 7, 8]),
-    (3, "Shuttle 3 - Ladies Hostel to SJT & PRP", [5, 4, 3, 6, 7, 8]),
-    (4, "Shuttle 4 - Main Gate to Men's Hostels", [1, 2, 10, 11, 12]),
+    (1, "Shuttle 1 - Grand Campus Loop", [1, 13, 2, 3, 6, 7, 8, 9, 17, 16]),
+    (2, "Shuttle 2 - Men's Hostels to PRP & MGB", [17, 12, 11, 10, 6, 7, 8, 9]),
+    (3, "Shuttle 3 - Ladies Hostel to Academic & PRP", [14, 5, 4, 3, 2, 6, 7, 8]),
+    (4, "Shuttle 4 - Stadium & North Hostels to Main Gate", [16, 15, 10, 2, 13, 1, 14]),
+    (5, "Shuttle 5 - Cross-Campus Perimeter", [14, 1, 13, 15, 11, 12, 8, 9]),
+    (6, "Shuttle 6 - Library, Foodys & East Hostels", [1, 3, 4, 6, 11, 16, 17]),
 ]
 
 VIT_BUSES = [
-    (1, "TN-23-VIT-01", 1, "on_route", 22.0),
-    (2, "TN-23-VIT-02", 1, "on_route", 19.5),
-    (3, "TN-23-VIT-03", 2, "on_route", 20.0),
-    (4, "TN-23-VIT-04", 2, "delayed", 11.5),
-    (5, "TN-23-VIT-05", 3, "on_route", 18.0),
-    (6, "TN-23-VIT-06", 4, "out_of_service", 0.0),
+    (1, "TN-23-VIT-01", 1, "on_route", 24.0),
+    (2, "TN-23-VIT-02", 1, "on_route", 22.5),
+    (3, "TN-23-VIT-03", 1, "delayed", 12.0),
+    (4, "TN-23-VIT-04", 2, "on_route", 23.0),
+    (5, "TN-23-VIT-05", 2, "on_route", 21.0),
+    (6, "TN-23-VIT-06", 2, "delayed", 11.5),
+    (7, "TN-23-VIT-07", 3, "on_route", 20.5),
+    (8, "TN-23-VIT-08", 3, "on_route", 22.0),
+    (9, "TN-23-VIT-09", 3, "on_route", 19.5),
+    (10, "TN-23-VIT-10", 4, "on_route", 25.0),
+    (11, "TN-23-VIT-11", 4, "on_route", 23.5),
+    (12, "TN-23-VIT-12", 4, "delayed", 13.0),
+    (13, "TN-23-VIT-13", 5, "on_route", 24.5),
+    (14, "TN-23-VIT-14", 5, "on_route", 21.5),
+    (15, "TN-23-VIT-15", 6, "on_route", 22.0),
+    (16, "TN-23-VIT-16", 6, "out_of_service", 0.0),
 ]
 
 
@@ -201,7 +218,7 @@ def main():
     lines.append("")
 
     lines.append("-- D1: route_stops")
-    lines.append("DELETE FROM route_stops WHERE route_id IN (1, 2, 3, 4);")
+    lines.append("DELETE FROM route_stops WHERE route_id IN (1, 2, 3, 4, 5, 6);")
     lines.append("INSERT INTO route_stops (route_id, stop_id, stop_order) VALUES")
     rs_rows = []
     for rid, _, stop_ids in VIT_ROUTES:
@@ -210,7 +227,7 @@ def main():
     lines.append(",\n".join(rs_rows) + ";")
     lines.append("")
 
-    lines.append("-- D1: VIT shuttle buses (6 buses: 5 active, 1 out_of_service)")
+    lines.append("-- D1: VIT shuttle buses (16 buses: 15 active, 1 out_of_service)")
     lines.append("INSERT INTO buses (id, plate, route_id, driver_id) VALUES")
     for i, (bid, plate, rid, _, _) in enumerate(VIT_BUSES):
         sep = "," if i < len(VIT_BUSES) - 1 else ""

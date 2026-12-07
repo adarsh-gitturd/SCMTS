@@ -13,18 +13,20 @@ export const STATUS_INFO = {
 
 const cache = new Map()
 
-// Cached so a marker only gets a new icon when its status, staleness or highlight changes.
-export function busIcon(status, stale, highlight = false) {
-  const key = `${status}|${stale}|${highlight}`
+// Cached so a marker only gets a new icon when its id, status, staleness or highlight changes.
+export function busIcon(status, stale, highlight = false, busId = null) {
+  const num = Number.isInteger(busId) && busId > 0 ? busId : null
+  const key = `${num ?? ''}|${status}|${stale}|${highlight}`
   let icon = cache.get(key)
   if (!icon) {
     const info = STATUS_INFO[status] ?? STATUS_INFO.unknown
+    const label = num !== null ? `${num}` : info.glyph
     icon = L.divIcon({
       className: `bus-icon bus-icon--${status}${stale ? ' bus-icon--stale' : ''}${highlight ? ' bus-icon--top' : ''}`,
-      html: `<span aria-hidden="true">${info.glyph}</span>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-      popupAnchor: [0, -14],
+      html: `<span class="bus-icon__num" aria-hidden="true">${label}</span>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+      popupAnchor: [0, -16],
     })
     cache.set(key, icon)
   }
