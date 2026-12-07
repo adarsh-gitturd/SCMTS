@@ -8,12 +8,13 @@ import (
 )
 
 const (
-	earthRadiusM    = 6371000.0
-	minSpeedKmh     = 10.0
-	defaultSpeedKmh = 20.0
-	maxResults      = 3
-	statusOutOfServ = "out_of_service"
-	statusBreak     = "break"
+	earthRadiusM     = 6371000.0
+	minSpeedKmh      = 10.0
+	defaultSpeedKmh  = 20.0
+	maxWalkDistanceM = 1000.0
+	maxResults       = 3
+	statusOutOfServ  = "out_of_service"
+	statusBreak      = "break"
 )
 
 // Point is a lat/lng coordinate in degrees.
@@ -45,12 +46,14 @@ type Bus struct {
 
 // Recommendation matches one item of the POST /trip/create response.
 type Recommendation struct {
-	BusID       int64 `json:"bus_id"`
-	RouteID     int64 `json:"route_id"`
-	BoardStopID int64 `json:"board_stop_id"`
-	DistanceM   int   `json:"distance_m"`
-	EtaMinutes  int   `json:"eta_minutes"`
-	Rank        int   `json:"rank"`
+	BusID       int64  `json:"bus_id"`
+	RouteID     int64  `json:"route_id"`
+	BoardStopID int64  `json:"board_stop_id"`
+	DistanceM   int    `json:"distance_m"`
+	EtaMinutes  int    `json:"eta_minutes"`
+	RideMinutes int    `json:"ride_minutes,omitempty"`
+	EtaSource   string `json:"eta_source,omitempty"`
+	Rank        int    `json:"rank"`
 }
 
 // Haversine returns the great-circle distance in meters between a and b.
@@ -87,19 +90,22 @@ func Rank(origin Point, destinationStopID int64, buses []Bus, routes []Route) []
 		if destIdx < 0 {
 			continue
 		}
-		boardIdx := closestStopIndex(route.Stops, origin)
-		if boardIdx < 0 || boardIdx > destIdx {
+		boardIdx, walkDist := closestStopIndex(route.Stops, origin)
+		if boardIdx < 0 || boardIdx > destIdx || walkDist > maxWalkDistanceM {
 			continue
 		}
 		board := route.Stops[boardIdx]
 
 		distanceM := int(math.Round(Haversine(b.Pos, board.Pos)))
+		rideDistM := int(math.Round(RouteDistanceM(route.Stops, boardIdx, destIdx)))
 		recs = append(recs, Recommendation{
 			BusID:       b.ID,
 			RouteID:     route.ID,
 			BoardStopID: board.ID,
 			DistanceM:   distanceM,
 			EtaMinutes:  etaMinutes(distanceM, b.SpeedKmh),
+			RideMinutes: etaMinutes(rideDistM, defaultSpeedKmh),
+			EtaSource:   "rule",
 		})
 	}
 
@@ -139,8 +145,9 @@ func stopIndex(stops []Stop, stopID int64) int {
 	return -1
 }
 
-// closestStopIndex returns the position of the stop nearest to p, or -1 if stops is empty.
-func closestStopIndex(stops []Stop, p Point) int {
+// closestStopIndex returns the position of the stop nearest to p and its
+// distance in meters, or (-1, +Inf) if stops is empty.
+func closestStopIndex(stops []Stop, p Point) (int, float64) {
 	best := -1
 	bestDist := math.Inf(1)
 	for i, s := range stops {
@@ -148,7 +155,20 @@ func closestStopIndex(stops []Stop, p Point) int {
 			best, bestDist = i, d
 		}
 	}
-	return best
+	return best, bestDist
+}
+
+// RouteDistanceM returns the sum of straight-line segment distances along stops
+// from fromIdx to toIdx (inclusive).
+func RouteDistanceM(stops []Stop, fromIdx, toIdx int) float64 {
+	if fromIdx < 0 || toIdx <= fromIdx || toIdx >= len(stops) {
+		return 0
+	}
+	var total float64
+	for i := fromIdx; i < toIdx; i++ {
+		total += Haversine(stops[i].Pos, stops[i+1].Pos)
+	}
+	return total
 }
 
 // etaMinutes converts a distance to whole minutes (rounded up).

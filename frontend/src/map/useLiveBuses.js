@@ -9,6 +9,7 @@ const FLUSH_MS = 200 // batch WS frames into at most ~5 renders per second
 export function useLiveBuses(token) {
   const [buses, setBuses] = useState(() => new Map())
   const [conn, setConn] = useState({ kind: 'connecting' })
+  const [clockSkewMs, setClockSkewMs] = useState(0)
 
   useEffect(() => {
     if (!token) return undefined
@@ -47,6 +48,10 @@ export function useLiveBuses(token) {
       try {
         const data = await api.post('/ws-ticket')
         ticket = data?.ticket
+        if (typeof data?.server_time === 'string') {
+          const serverMs = Date.parse(data.server_time)
+          if (Number.isFinite(serverMs)) setClockSkewMs(serverMs - Date.now())
+        }
       } catch (err) {
         if (cancelled) return
         // 401 also logs out via the client's unauthorized handler; 403 = role not allowed.
@@ -103,5 +108,5 @@ export function useLiveBuses(token) {
     }
   }, [token])
 
-  return { buses, conn }
+  return { buses, conn, clockSkewMs }
 }

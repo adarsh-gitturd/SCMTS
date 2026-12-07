@@ -33,14 +33,19 @@ export function parseTripResponse(data, destStopId) {
   return {
     trip_id: data.trip_id,
     destination_stop_id: destStopId,
-    recommendations: data.recommendations.filter(validRecommendation).map((r) => ({
-      bus_id: r.bus_id,
-      route_id: r.route_id,
-      board_stop_id: r.board_stop_id,
-      eta_minutes: r.eta_minutes,
-      distance_m: r.distance_m,
-      rank: r.rank,
-    })),
+    recommendations: data.recommendations.filter(validRecommendation).map((r) => {
+      const item = {
+        bus_id: r.bus_id,
+        route_id: r.route_id,
+        board_stop_id: r.board_stop_id,
+        eta_minutes: r.eta_minutes,
+        distance_m: r.distance_m,
+        rank: r.rank,
+      }
+      if (Number.isInteger(r.ride_minutes) && r.ride_minutes >= 0) item.ride_minutes = r.ride_minutes
+      if (r.eta_source === 'ml' || r.eta_source === 'rule') item.eta_source = r.eta_source
+      return item
+    }),
   }
 }
 

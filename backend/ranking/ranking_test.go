@@ -46,9 +46,9 @@ func TestRank(t *testing.T) {
 				{ID: 2, RouteID: 1, Pos: Point{13.000, 80.000}, SpeedKmh: 30, Status: "on_route"}, // 1112 m, 3 min
 			},
 			want: []Recommendation{
-				{BusID: 1, RouteID: 1, BoardStopID: 2, DistanceM: 556, EtaMinutes: 2, Rank: 1},
-				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, Rank: 2},
-				{BusID: 3, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 4, Rank: 3},
+				{BusID: 1, RouteID: 1, BoardStopID: 2, DistanceM: 556, EtaMinutes: 2, RideMinutes: 7, EtaSource: "rule", Rank: 1},
+				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, RideMinutes: 7, EtaSource: "rule", Rank: 2},
+				{BusID: 3, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 4, RideMinutes: 7, EtaSource: "rule", Rank: 3},
 			},
 		},
 		{
@@ -59,7 +59,7 @@ func TestRank(t *testing.T) {
 				{ID: 2, RouteID: 1, Pos: Point{13.000, 80.000}, SpeedKmh: 30, Status: "on_route"},
 			},
 			want: []Recommendation{
-				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, Rank: 1},
+				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, RideMinutes: 7, EtaSource: "rule", Rank: 1},
 			},
 		},
 		{
@@ -70,7 +70,7 @@ func TestRank(t *testing.T) {
 				{ID: 2, RouteID: 1, Pos: Point{13.000, 80.000}, SpeedKmh: 30, Status: "on_route"},
 			},
 			want: []Recommendation{
-				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, Rank: 1},
+				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, RideMinutes: 7, EtaSource: "rule", Rank: 1},
 			},
 		},
 		{
@@ -80,7 +80,7 @@ func TestRank(t *testing.T) {
 				{ID: 1, RouteID: 1, Pos: Point{13.005, 80.000}, SpeedKmh: 30, Status: "delayed"},
 			},
 			want: []Recommendation{
-				{BusID: 1, RouteID: 1, BoardStopID: 2, DistanceM: 556, EtaMinutes: 2, Rank: 1},
+				{BusID: 1, RouteID: 1, BoardStopID: 2, DistanceM: 556, EtaMinutes: 2, RideMinutes: 7, EtaSource: "rule", Rank: 1},
 			},
 		},
 		{
@@ -99,7 +99,7 @@ func TestRank(t *testing.T) {
 				{ID: 2, RouteID: 1, Pos: Point{13.000, 80.000}, SpeedKmh: 30, Status: "on_route"},
 			},
 			want: []Recommendation{
-				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, Rank: 1},
+				{BusID: 2, RouteID: 1, BoardStopID: 2, DistanceM: 1112, EtaMinutes: 3, RideMinutes: 7, EtaSource: "rule", Rank: 1},
 			},
 		},
 		{
@@ -137,6 +137,15 @@ func TestRank(t *testing.T) {
 				t.Errorf("Rank =\n  %+v\nwant\n  %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRankTooFarFromStops(t *testing.T) {
+	farOrigin := Point{13.050, 80.000} // ~2.2 km north of s4
+	buses := []Bus{{ID: 1, RouteID: 1, Pos: s1.Pos, SpeedKmh: 25, Status: "on_route"}}
+	got := Rank(farOrigin, 4, buses, []Route{route1})
+	if len(got) != 0 {
+		t.Fatalf("Rank(farOrigin) = %+v, want empty", got)
 	}
 }
 

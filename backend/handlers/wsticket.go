@@ -4,14 +4,16 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"time"
 
 	"scmts/backend/auth"
 	"scmts/backend/wsticket"
 )
 
 type wsTicketResponse struct {
-	Ticket    string `json:"ticket"`
-	ExpiresIn int    `json:"expires_in"`
+	Ticket     string `json:"ticket"`
+	ExpiresIn  int    `json:"expires_in"`
+	ServerTime string `json:"server_time"`
 }
 
 // IssueWSTicket returns a one-time ticket for opening a WebSocket.
@@ -38,6 +40,10 @@ func IssueWSTicket(store *wsticket.Store) http.HandlerFunc {
 		}
 
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, wsTicketResponse{Ticket: ticket, ExpiresIn: int(wsticket.TTL.Seconds())})
+		writeJSON(w, http.StatusOK, wsTicketResponse{
+			Ticket:     ticket,
+			ExpiresIn:  int(wsticket.TTL.Seconds()),
+			ServerTime: time.Now().UTC().Format(time.RFC3339),
+		})
 	}
 }

@@ -9,7 +9,7 @@ const STALE_CHECK_MS = 5000
 // liveTop = the top bus from useLiveBuses (or undefined); it only changes when that
 // bus sends a new frame. The polite region holds only the result summary, so it is
 // announced once per result, not on every live update.
-function AdvisorCard({ tripState, routeNames, stopsById, liveTop, onReset, onShowBus }) {
+function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 0, onReset, onShowBus }) {
   const view = cardView(tripState)
   const result = tripState.result
   const top = view === 'result' ? result.recommendations[0] : null
@@ -32,14 +32,15 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, onReset, onSho
             </p>
             <p>Board at {stopLabel(stopsById, top.board_stop_id)}</p>
             <p>
-              ETA {etaText(top.eta_minutes)}, bus {formatDistance(top.distance_m)} from the stop{' '}
+              ETA {etaText(top.eta_minutes)}
+              {top.eta_source === 'ml' ? ' (AI)' : ''}, bus {formatDistance(top.distance_m)} from the stop{' '}
               <span className="advisor__asof">(as of {clockHHMM(result.received_at)})</span>
             </p>
           </>
         )}
       </div>
 
-      {top && <TopLive bus={liveTop} busId={top.bus_id} onShowBus={onShowBus} />}
+      {top && <TopLive bus={liveTop} busId={top.bus_id} clockSkewMs={clockSkewMs} onShowBus={onShowBus} />}
 
       {others.length > 0 && (
         <>
@@ -66,7 +67,7 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, onReset, onSho
 
 // Current live status of the top bus. Ticks on its own so staleness shows even
 // when no frames arrive. Only a status change is put in a (separate) live region.
-function TopLive({ bus, busId, onShowBus }) {
+function TopLive({ bus, busId, clockSkewMs = 0, onShowBus }) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -74,7 +75,7 @@ function TopLive({ bus, busId, onShowBus }) {
     return () => clearInterval(id)
   }, [])
 
-  const live = liveStatus(bus, now, STATUS_INFO)
+  const live = liveStatus(bus, now + clockSkewMs, STATUS_INFO)
 
   return (
     <>

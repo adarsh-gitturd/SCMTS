@@ -7,7 +7,7 @@ const STALE_CHECK_MS = 5000
 // Live buses nearest to the reference stop. Re-renders with every live update, but
 // the rows are only recomputed in the memo and the list below only re-renders when
 // something visible changed (sameNearby).
-export default function NearbyBuses({ buses, reference, busRoutes, routeNames, onShowBus }) {
+export default function NearbyBuses({ buses, reference, busRoutes, routeNames, clockSkewMs = 0, onShowBus }) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -15,9 +15,10 @@ export default function NearbyBuses({ buses, reference, busRoutes, routeNames, o
     return () => clearInterval(id)
   }, [])
 
+  const serverNow = now + clockSkewMs
   const computed = useMemo(
-    () => (reference ? nearbyRows(buses, reference.point, busRoutes, routeNames, now) : null),
-    [buses, reference, busRoutes, routeNames, now],
+    () => (reference ? nearbyRows(buses, reference.point, busRoutes, routeNames, serverNow) : null),
+    [buses, reference, busRoutes, routeNames, serverNow],
   )
 
   // Keep the previous object while it looks the same, so NearbyList's memo holds.

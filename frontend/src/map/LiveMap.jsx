@@ -17,7 +17,7 @@ import { isStale } from './liveBusLogic.js'
 import StaticLayer from './StaticLayer.jsx'
 import { useLiveBuses } from './useLiveBuses.js'
 
-const FALLBACK_CENTER = [13.01, 80.23]
+const FALLBACK_CENTER = [10.0436, 76.3241]
 const STALE_CHECK_MS = 5000
 
 function validStop(s) {
@@ -53,7 +53,7 @@ function useStaticData() {
   return state
 }
 
-function BusLayer({ buses, topBusId, onMarker }) {
+function BusLayer({ buses, topBusId, clockSkewMs, onMarker }) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -61,11 +61,12 @@ function BusLayer({ buses, topBusId, onMarker }) {
     return () => clearInterval(id)
   }, [])
 
+  const serverNow = now + clockSkewMs
   return [...buses.values()].map((bus) => (
     <BusMarker
       key={bus.bus_id}
       bus={bus}
-      stale={isStale(bus, now)}
+      stale={isStale(bus, serverNow)}
       highlight={bus.bus_id === topBusId}
       onMarker={onMarker}
     />
@@ -75,7 +76,7 @@ function BusLayer({ buses, topBusId, onMarker }) {
 export default function LiveMap() {
   const { token, user } = useAuth()
   const { routes, stops, loading, error } = useStaticData()
-  const { buses, conn } = useLiveBuses(token)
+  const { buses, conn, clockSkewMs } = useLiveBuses(token)
   // Trip state is lifted here so the map (highlights) and sibling panels can read it.
   const trip = useTripRequest()
   const [destId, setDestId] = useState(null)
@@ -139,6 +140,7 @@ export default function LiveMap() {
                 routeNames={routeNames}
                 stopsById={stopsById}
                 liveTop={topBusId === null ? undefined : buses.get(topBusId)}
+                clockSkewMs={clockSkewMs}
                 onReset={trip.reset}
                 onShowBus={showBus}
               />
@@ -147,6 +149,7 @@ export default function LiveMap() {
                 reference={reference}
                 busRoutes={busRoutes}
                 routeNames={routeNames}
+                clockSkewMs={clockSkewMs}
                 onShowBus={showBus}
               />
             </div>
@@ -161,7 +164,7 @@ export default function LiveMap() {
               maxZoom={19}
             />
             <StaticLayer routes={routes} stops={stops} selectedStopId={destId} />
-            <BusLayer buses={buses} topBusId={topBusId} onMarker={registerMarker} />
+            <BusLayer buses={buses} topBusId={topBusId} clockSkewMs={clockSkewMs} onMarker={registerMarker} />
             <FocusBus focus={focus} markers={markersRef} />
           </MapContainer>
         </div>
