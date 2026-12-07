@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"scmts/backend/auth"
+	"scmts/backend/eta"
 	"scmts/backend/ranking"
 )
 
@@ -38,8 +40,10 @@ type createTripResponse struct {
 // so the ranking and the stored trip come from the same snapshot.
 // The trip's context columns (hour/weekday in loc, ETA, bus status,
 // passengers) are filled in the same INSERT.
+// When etaModel is non-nil, candidate ETAs are refined by the ML model and
+// re-ranked; any bus the model cannot score keeps its rule-based ETA.
 // POST /api/trip/create
-func CreateTrip(db *sql.DB, loc *time.Location) http.HandlerFunc {
+func CreateTrip(db *sql.DB, loc *time.Location, etaModel *eta.Model) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		studentID, _, ok := auth.UserFromContext(r.Context())
 		if !ok {
@@ -121,6 +125,11 @@ func CreateTrip(db *sql.DB, loc *time.Location) http.HandlerFunc {
 			return
 		}
 		startHour, startWeekday := tripTimeContext(startedAt, loc)
+
+		// Optional Phase 5 ML refinement (keeps rule-based ETA as fallback).
+		if etaModel != nil && len(recs) > 0 {
+			recs = refineRecommendations(etaModel, recs, buses, startHour, startWeekday)
+		}
 
 		// Store the top pick, or NULLs when nothing qualifies.
 		var busID, routeID, boardStopID, etaMin, busStatus, passengers any
@@ -341,4 +350,40 @@ func loadRankingRoutes(ctx context.Context, tx *sql.Tx) ([]ranking.Route, error)
 		last.Stops = append(last.Stops, s)
 	}
 	return routes, rows.Err()
+}
+
+// refineRecommendations applies the optional Phase 5 ML model to each candidate
+// bus's ETA and re-sorts by (EtaMinutes, DistanceM, BusID). Any candidate the
+// model cannot score keeps its rule-based ETA and EtaSource ("rule").
+func refineRecommendations(m *eta.Model, recs []ranking.Recommendation, buses []ranking.Bus, hour, weekday int) []ranking.Recommendation {
+	out := make([]ranking.Recommendation, len(recs))
+	copy(out, recs)
+	for i := range out {
+		status, _ := liveStatus(buses, out[i].BusID)
+		pred, ok := m.PredictETA(eta.Features{
+			RouteID:      out[i].RouteID,
+			StartHour:    hour,
+			StartWeekday: weekday,
+			BusStatus:    status,
+			Passengers:   -1,
+			BaseETAMin:   float64(out[i].EtaMinutes),
+		})
+		if ok {
+			out[i].EtaMinutes = pred
+			out[i].EtaSource = "ml"
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].EtaMinutes != out[j].EtaMinutes {
+			return out[i].EtaMinutes < out[j].EtaMinutes
+		}
+		if out[i].DistanceM != out[j].DistanceM {
+			return out[i].DistanceM < out[j].DistanceM
+		}
+		return out[i].BusID < out[j].BusID
+	})
+	for i := range out {
+		out[i].Rank = i + 1
+	}
+	return out
 }

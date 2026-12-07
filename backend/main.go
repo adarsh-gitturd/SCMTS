@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"scmts/backend/auth"
+	"scmts/backend/eta"
 	"scmts/backend/handlers"
 	"scmts/backend/hub"
 	"scmts/backend/wsticket"
@@ -37,6 +38,19 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	defer db.Close()
+
+	// Optional Phase 5 ML ETA model. Failure to load logs a warning and falls
+	// back to rule-based ETAs so trip recommendations never break.
+	var etaModel *eta.Model
+	if cfg.ETAModelPath != "" {
+		m, err := eta.LoadFile(cfg.ETAModelPath)
+		if err != nil {
+			log.Printf("eta model: load %q failed (using rule-based fallback): %v", cfg.ETAModelPath, err)
+		} else {
+			etaModel = m
+			log.Printf("eta model: loaded %q (%d samples, val MAE %.2f min)", cfg.ETAModelPath, m.SampleCount, m.ValMAE)
+		}
+	}
 
 	// WebSocket tickets; the cleanup goroutine stops when ticketCtx is cancelled.
 	tickets := wsticket.New()
@@ -75,7 +89,7 @@ func main() {
 			api.Get("/buses", handlers.ListBuses(db))
 
 			student := api.With(auth.RequireRole("student"))
-			student.Post("/trip/create", handlers.CreateTrip(db, cfg.CampusLoc))
+			student.Post("/trip/create", handlers.CreateTrip(db, cfg.CampusLoc, etaModel))
 			student.Patch("/trip/{id}/complete", handlers.CompleteTrip(db))
 			student.Get("/trips", handlers.ListTrips(db))
 
@@ -92,6 +106,10 @@ func main() {
 			admin.Post("/admin/routes", handlers.AdminCreateRoute(db))
 			admin.Put("/admin/routes/{id}", handlers.AdminUpdateRoute(db))
 			admin.Delete("/admin/routes/{id}", handlers.AdminDeleteRoute(db))
+			admin.Get("/admin/buses", handlers.AdminListBuses(db))
+			admin.Post("/admin/buses", handlers.AdminCreateBus(db))
+			admin.Put("/admin/buses/{id}", handlers.AdminUpdateBus(db))
+			admin.Delete("/admin/buses/{id}", handlers.AdminDeleteBus(db))
 			admin.Get("/admin/fleet", handlers.AdminFleet(db))
 			admin.Get("/admin/analytics/routes", handlers.AdminAnalyticsRoutes(db, cfg.CampusLoc))
 			admin.Get("/admin/analytics/demand", handlers.AdminAnalyticsDemand(db, cfg.CampusLoc))

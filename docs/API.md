@@ -62,7 +62,8 @@ Errors: 400 bad JSON / missing fields / lat-lng out of range, 401 no/invalid tok
 `recommendations` is `[]` when no bus qualifies (trip is still stored, bus/route/board stop NULL).
 Req:  `{ "origin": {"lat": 13.01, "lng": 80.23}, "destination": {"stop_id": 5} }`
 Res 201:
-`{ "trip_id": 42, "recommendations": [ { "bus_id": 7, "route_id": 1, "eta_minutes": 6, "board_stop_id": 3, "distance_m": 850, "rank": 1 } ] }`
+`{ "trip_id": 42, "recommendations": [ { "bus_id": 7, "route_id": 1, "eta_minutes": 6, "ride_minutes": 8, "eta_source": "rule", "board_stop_id": 3, "distance_m": 850, "rank": 1 } ] }`
+`eta_source` is `"ml"` when refined by the Phase 5 ETA model (`ETA_MODEL_PATH`), or `"rule"` when using the rule-based fallback. Routes whose nearest stop is more than 1000 m from `origin` are skipped.
 
 ### PATCH /trip/{id}/complete  (UPDATE D3)
 **Roles:** student (own trips only).
@@ -201,9 +202,15 @@ Res 409: `route has buses assigned`: some bus has this route_id. Nothing is chan
 A successful delete also deletes the route's stop list (route_stops) and sets
 trips.route_id to NULL on past trips of that route.
 
-### Buses (not built yet)
-- POST /admin/buses, PUT /admin/buses/{id}, DELETE /admin/buses/{id}
-Example POST /admin/buses: `{ "plate": "TN01AB1234", "route_id": 1, "driver_id": 9 }`
+### Buses (write D1)
+- GET /admin/buses, POST /admin/buses, PUT /admin/buses/{id}, DELETE /admin/buses/{id}
+
+Bus body (POST and PUT): `{ "plate": "KL-07-CB-1101", "route_id": 1, "driver_id": 9 }`
+- `plate` required (trimmed, 1-20 characters, no control characters, unique). `route_id` and `driver_id` optional/nullable; `driver_id` must belong to a user with role `driver` and can be assigned to at most one bus. Body max 4 KB.
+- GET /admin/buses Res 200: `{ "buses": [ { "id": 1, "plate": "KL-07-CB-1101", "route_id": 1, "route_name": "Route 1", "driver_id": 9, "driver_name": "Ravi" } ], "drivers": [ { "id": 9, "name": "Ravi" } ] }`
+- POST /admin/buses Res 201: `{ "id": 5 }` (400 bad input / unknown route or driver; 409 duplicate plate or driver already assigned)
+- PUT /admin/buses/{id} Res 200: `{ "id": 5, "plate": "KL-07-CB-1101", "route_id": 1, "driver_id": 9 }` (404 `bus not found`; 409 conflict)
+- DELETE /admin/buses/{id} Res 204 (404 `bus not found`; cascades `bus_live`, sets `trips.bus_id` / `passenger_logs.bus_id` to NULL)
 
 ### GET /admin/fleet  (reads D2)
 **Roles:** admin. Read-only.
@@ -273,7 +280,7 @@ gets a one-time ticket from POST /ws-ticket, then opens the socket with it in th
 ### POST /ws-ticket
 **Roles:** student, admin.
 No request body. User id and role come from the token.
-Res 200: `{ "ticket": "kX9...", "expires_in": 30 }`  (header `Cache-Control: no-store`)
+Res 200: `{ "ticket": "kX9...", "expires_in": 30, "server_time": "2026-10-16T08:30:00Z" }`  (header `Cache-Control: no-store`)
 Res 401: no/invalid token. Res 403: not a student or admin.
 Res 503: `too many requests, try again` (server-wide limit of 10,000 live tickets)
 Res 500: `internal error`

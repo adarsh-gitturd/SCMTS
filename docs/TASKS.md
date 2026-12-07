@@ -3,7 +3,7 @@ One task = one fresh Claude session. Tick when done and committed.
 
 ## Phase 1 – Assessment
 - [x] 1.1 Write docs/SPEC.md (features per role, D1/D2/D3, MVP scope)
-- [ ] 1.2 Decide MVP cut line (list what is NOT in MVP)
+- [x] 1.2 Decide MVP cut line (list what is NOT in MVP)
 
 ## Phase 2 – Design
 - [x] 2.1 Design db/schema.sql (routes, stops, route_stops, buses, bus_live, trips, users)
@@ -52,10 +52,11 @@ One task = one fresh Claude session. Tick when done and committed.
   - [x] 3.18-A POST /driver/passengers
   - [x] 3.18-B passenger count form
 ### Admin UI
-- [x] 3.19 CRUD routes and stops (writes D1; /admin/*: role admin)
+- [x] 3.19 CRUD routes, stops, and buses (writes D1; /admin/*: role admin)
   - [x] 3.19-A admin stops CRUD
   - [x] 3.19-B admin routes CRUD
   - [x] 3.19-C admin pages
+  - [x] 3.19-D admin buses CRUD (backend + React page)
 - [x] 3.20 Fleet overview (reads D2; GET /admin/fleet: role admin)
   - [x] 3.20-A GET /admin/fleet
   - [x] 3.20-B fleet overview page
@@ -69,7 +70,7 @@ One task = one fresh Claude session. Tick when done and committed.
 - [x] 4.4 Script to generate extra synthetic trip data
 
 ## Phase 5 – AI (only after MVP is stable)
-- [ ] 5.1 Export trip data to CSV for training
-- [ ] 5.2 ETA prediction model (simple regression first)
-- [ ] 5.3 Serve predictions from Go (keep rule-based logic as fallback)
+- [x] 5.1 Export trip data to CSV for training (`cmd/exporttrips`)
+- [x] 5.2 ETA prediction model (Ridge regression in `backend/eta` + `cmd/traineta`)
+- [x] 5.3 Serve predictions from Go (`ETA_MODEL_PATH`, keeps rule-based logic as fallback)
 - [ ] 5.4 Demand prediction (stretch)
