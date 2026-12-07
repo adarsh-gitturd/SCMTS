@@ -2050,3 +2050,60 @@ button:disabled {
   border: 1px solid rgba(148, 163, 184, 0.45);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
 }
+
+/* CRITICAL FIX: Never allow CSS transform transition on MapLibre marker anchors!
+   MapLibre updates .maplibregl-marker transform on every zoom/pan frame; any
+   CSS transform transition makes markers lag and fly across the screen! */
+.maplibregl-marker,
+.bus-tag-anchor {
+  transition: none !important;
+}
+
+.bus-tag-anchor {
+  pointer-events: auto;
+}
+
+.bus-roof-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  min-width: 28px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+  transform: translateY(-10px);
+  transition: box-shadow 0.15s ease, opacity 0.2s ease;
+  cursor: pointer;
+}
+
+.bus-roof-pill--on_route {
+  background: #059669;
+}
+
+.bus-roof-pill--delayed {
+  background: #d97706;
+}
+
+.bus-roof-pill--break {
+  background: #4f46e5;
+}
+
+.bus-roof-pill--out_of_service,
+.bus-roof-pill--unknown {
+  background: #475569;
+}
+
+.bus-roof-pill--stale {
+  opacity: 0.5;
+}
+
+.bus-roof-pill--top {
+  background: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.4), 0 4px 12px rgba(15, 23, 42, 0.4);
+}

@@ -53,10 +53,10 @@ export default function LiveMap() {
   const [destId, setDestId] = useState(null)
   const [originId, setOriginId] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [theme, setTheme] = useState('dark') // 'dark' (Midnight 3D) | 'light' (Daylight 3D)
+  const [theme, setTheme] = useState('light') // 'light' (Sunlit 3D Campus) | 'dark' (Evening 3D)
   const [is3D, setIs3D] = useState(true)
   const [recenterSignal, setRecenterSignal] = useState(0)
-  const [layers, setLayers] = useState({ buildings: true, roads: true, walkways: false })
+  const [layers, setLayers] = useState({ buildings: true, roads: true, walkways: true })
 
   const isStudent = user?.role === 'student'
   const busRoutes = useBusRoutes(isStudent)
@@ -131,7 +131,7 @@ export default function LiveMap() {
             aria-pressed={layers.buildings}
             onClick={() => setLayers((l) => ({ ...l, buildings: !l.buildings }))}
           >
-            3D Buildings
+            Buildings & Trees
           </button>
           <button
             type="button"

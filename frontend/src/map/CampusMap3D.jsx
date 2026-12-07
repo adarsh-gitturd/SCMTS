@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { STATUS_INFO } from './busIcons.js'
 import { isStale } from './liveBusLogic.js'
 import { buildWalkGraph, findWalkPath } from './walkGraph.js'
 
+maplibregl.setWorkerUrl(maplibreWorkerUrl)
+
 const CAMPUS_BASE = '/campuses/vit-vellore'
 const VIT_CENTER = [79.1605, 12.9712] // [lng, lat]
-const DEFAULT_ZOOM = 15.65
-const PITCH_3D = 56
-const BEARING_3D = -18
+const DEFAULT_ZOOM = 16.0
+const PITCH_3D = 60
+const BEARING_3D = -20
+const EARTH_R = 6371000
 
 const VIT_LANDMARKS = [
   { name: 'Main Gate', lng: 79.155678, lat: 12.968355 },
@@ -24,8 +28,8 @@ const VIT_LANDMARKS = [
   { name: 'Outdoor Stadium', lng: 79.160074, lat: 12.975971 },
 ]
 
-const ROUTE_PALETTE_DARK = ['#38bdf8', '#a78bfa', '#2dd4bf', '#f472b6', '#fbbf24', '#60a5fa']
 const ROUTE_PALETTE_LIGHT = ['#2563eb', '#7c3aed', '#0d9488', '#db2777', '#d97706', '#0284c7']
+const ROUTE_PALETTE_DARK = ['#38bdf8', '#a78bfa', '#2dd4bf', '#f472b6', '#fbbf24', '#60a5fa']
 
 const EMPTY_FC = { type: 'FeatureCollection', features: [] }
 
@@ -42,52 +46,169 @@ function validPath(path) {
   )
 }
 
-function buildMapStyle(dark) {
+// Offset (lng, lat) by local meter offsets (eastM, northM).
+function offsetMeters(lng, lat, eastM, northM) {
+  const dLat = (northM / EARTH_R) * (180 / Math.PI)
+  const dLng = (eastM / (EARTH_R * Math.cos((lat * Math.PI) / 180))) * (180 / Math.PI)
+  return [lng + dLng, lat + dLat]
+}
+
+// Build a 3D oriented rectangle polygon around (lng, lat) rotated by headingRad (0 = East, pi/2 = North).
+function orientedBox(lng, lat, halfLenM, halfWidM, headingRad) {
+  const c = Math.cos(headingRad)
+  const s = Math.sin(headingRad)
+  const corners = [
+    [halfLenM, halfWidM],
+    [halfLenM, -halfWidM],
+    [-halfLenM, -halfWidM],
+    [-halfLenM, halfWidM],
+  ]
+  const ring = corners.map(([lx, ly]) => offsetMeters(lng, lat, lx * c - ly * s, lx * s + ly * c))
+  ring.push(ring[0])
+  return ring
+}
+
+// Build 3D volumetric WebGL features for all active shuttles (chassis + roof AC pod + ground halo).
+function buildBuses3DGeoJSON(records, topBusId, clockSkewMs) {
+  const now = Date.now() + clockSkewMs
+  const features = []
+  const haloFeatures = []
+
+  for (const rec of records) {
+    const { bus, curLng, curLat, heading } = rec
+    const stale = isStale(bus, now)
+    const isTop = bus.bus_id === topBusId
+
+    let bodyColor = '#10b981' // on_route emerald shuttle
+    if (bus.status === 'delayed') bodyColor = '#f59e0b'
+    else if (bus.status === 'break') bodyColor = '#6366f1'
+    else if (bus.status === 'out_of_service') bodyColor = '#64748b'
+    if (stale) bodyColor = '#94a3b8'
+
+    haloFeatures.push({
+      type: 'Feature',
+      properties: { bus_id: bus.bus_id, top: isTop, color: isTop ? '#f97316' : bodyColor },
+      geometry: { type: 'Point', coordinates: [curLng, curLat] },
+    })
+
+    // 1. Main 3D bus body (12m x 3.8m, height 0.35m -> 3.9m)
+    features.push({
+      type: 'Feature',
+      properties: {
+        bus_id: bus.bus_id,
+        color: bodyColor,
+        base: 0.35,
+        height: 3.9,
+      },
+      geometry: { type: 'Polygon', coordinates: [orientedBox(curLng, curLat, 6.0, 1.9, heading)] },
+    })
+
+    // 2. White/silver 3D roof cap & AC pod (8.4m x 2.8m, height 3.9m -> 4.45m)
+    features.push({
+      type: 'Feature',
+      properties: {
+        bus_id: bus.bus_id,
+        color: isTop ? '#fff7ed' : '#f8fafc',
+        base: 3.9,
+        height: 4.45,
+      },
+      geometry: { type: 'Polygon', coordinates: [orientedBox(curLng, curLat, 4.2, 1.4, heading)] },
+    })
+
+    // 3. Front windshield hood accent so direction of travel is unmistakable
+    const frontCenter = offsetMeters(curLng, curLat, Math.cos(heading) * 4.7, Math.sin(heading) * 4.7)
+    features.push({
+      type: 'Feature',
+      properties: {
+        bus_id: bus.bus_id,
+        color: '#0f172a',
+        base: 1.9,
+        height: 3.55,
+      },
+      geometry: { type: 'Polygon', coordinates: [orientedBox(frontCenter[0], frontCenter[1], 1.35, 1.95, heading)] },
+    })
+  }
+
+  return {
+    meshes: { type: 'FeatureCollection', features },
+    halos: { type: 'FeatureCollection', features: haloFeatures },
+  }
+}
+
+// Pure custom 3D VIT Vellore Campus World style (ZERO external raster tiles!).
+function buildCampusWorldStyle(dark, data) {
   return {
     version: 8,
+    sky: dark
+      ? {
+          'sky-color': '#070d1a',
+          'sky-horizon-blend': 0.45,
+          'horizon-color': '#1e293b',
+          'horizon-fog-blend': 0.5,
+          'fog-color': '#0f172a',
+          'fog-ground-blend': 0.35,
+        }
+      : {
+          'sky-color': '#7dd3fc',
+          'sky-horizon-blend': 0.45,
+          'horizon-color': '#e0f2fe',
+          'horizon-fog-blend': 0.55,
+          'fog-color': '#f1f5f9',
+          'fog-ground-blend': 0.3,
+        },
     light: {
-      anchor: 'viewport',
-      color: dark ? '#c7d2fe' : '#ffffff',
-      intensity: dark ? 0.55 : 0.45,
-      position: [1.4, 210, 42],
+      anchor: 'map',
+      color: dark ? '#c7d2fe' : '#fffbeb',
+      intensity: dark ? 0.5 : 0.55,
+      position: [1.35, 135, 38],
     },
     sources: {
-      basemap: {
-        type: 'raster',
-        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        attribution: '&copy; OpenStreetMap contributors',
-      },
-      greenery: { type: 'geojson', data: EMPTY_FC },
-      trees: { type: 'geojson', data: EMPTY_FC },
-      roads: { type: 'geojson', data: EMPTY_FC },
-      walkways: { type: 'geojson', data: EMPTY_FC },
-      shuttleRoutes: { type: 'geojson', data: EMPTY_FC },
-      walkRoute: { type: 'geojson', data: EMPTY_FC },
-      buildings: { type: 'geojson', data: EMPTY_FC },
-      stops: { type: 'geojson', data: EMPTY_FC },
+      ground: { type: 'geojson', data: data.ground },
+      greenery: { type: 'geojson', data: data.greenery },
+      roads: { type: 'geojson', data: data.roads },
+      walkways: { type: 'geojson', data: data.walkways },
+      shuttleRoutes: { type: 'geojson', data: data.routes },
+      walkRoute: { type: 'geojson', data: data.walkRoute },
+      stops: { type: 'geojson', data: data.stops },
+      busHalos: { type: 'geojson', data: EMPTY_FC },
+      trees3d: { type: 'geojson', data: data.trees3d },
+      buildings: { type: 'geojson', data: data.buildings },
+      buses3d: { type: 'geojson', data: EMPTY_FC },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': dark ? '#0b1120' : '#eef2f6' } },
+      // 1. World background & sculpted VIT Campus Ground Platter
       {
-        id: 'basemap',
-        type: 'raster',
-        source: 'basemap',
-        paint: dark
-          ? {
-              'raster-opacity': 0.22,
-              'raster-saturation': -0.95,
-              'raster-brightness-max': 0.32,
-              'raster-contrast': 0.25,
-            }
-          : {
-              'raster-opacity': 0.5,
-              'raster-saturation': -0.45,
-              'raster-brightness-min': 0.15,
-            },
+        id: 'world-bg',
+        type: 'background',
+        paint: { 'background-color': dark ? '#090f1d' : '#e2e8dc' },
+      },
+      {
+        id: 'ground-fill',
+        type: 'fill',
+        source: 'ground',
+        paint: {
+          'fill-color': [
+            'match',
+            ['get', 'zone'],
+            'campus',
+            dark ? '#111a2e' : '#edf2e6',
+            dark ? '#090f1d' : '#dfe7d7',
+          ],
+        },
+      },
+      {
+        id: 'campus-border',
+        type: 'line',
+        source: 'ground',
+        filter: ['==', ['get', 'zone'], 'campus'],
+        paint: {
+          'line-color': dark ? '#1e3a5f' : '#cbd5c0',
+          'line-width': 2,
+          'line-dasharray': [4, 3],
+        },
       },
 
-      // Campus lawns, parks, stadium turf, water
+      // 2. Campus lawns, gardens, Outdoor Stadium pitch, and water features
       {
         id: 'greenery-fill',
         type: 'fill',
@@ -97,89 +218,90 @@ function buildMapStyle(dark) {
             'match',
             ['get', 'kind'],
             'water',
-            dark ? '#0c4a6e' : '#7dd3fc',
+            dark ? '#0369a1' : '#38bdf8',
             'pitch',
             dark ? '#065f46' : '#86efac',
             dark ? '#064e3b' : '#bbf7d0',
           ],
-          'fill-opacity': dark ? 0.55 : 0.72,
+          'fill-opacity': dark ? 0.72 : 0.9,
         },
       },
       {
-        id: 'greenery-outline',
+        id: 'greenery-border',
         type: 'line',
         source: 'greenery',
         paint: {
-          'line-color': dark ? '#10b981' : '#22c55e',
-          'line-width': 1,
-          'line-opacity': 0.35,
+          'line-color': [
+            'match',
+            ['get', 'kind'],
+            'water',
+            dark ? '#0ea5e9' : '#0284c7',
+            dark ? '#047857' : '#4ade80',
+          ],
+          'line-width': 1.2,
+          'line-opacity': 0.55,
         },
       },
 
-      // Stylized tree canopies
+      // 3. Student Pedestrian Pathways (warm brick/stone walkways that scale in meters!)
       {
-        id: 'trees-shadow',
-        type: 'circle',
-        source: 'trees',
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 2.5, 17, 7],
-          'circle-color': dark ? '#022c22' : '#14532d',
-          'circle-opacity': 0.45,
-          'circle-translate': [2, 2],
-        },
-      },
-      {
-        id: 'trees-canopy',
-        type: 'circle',
-        source: 'trees',
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 2.2, 17, 6.2],
-          'circle-color': dark ? '#10b981' : '#22c55e',
-          'circle-opacity': dark ? 0.72 : 0.78,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': dark ? '#34d399' : '#86efac',
-        },
-      },
-
-      // Campus drivable roads (subtle architectural ribbons)
-      {
-        id: 'roads-casing',
+        id: 'walkways-casing',
         type: 'line',
-        source: 'roads',
+        source: 'walkways',
         layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'visible' },
         paint: {
-          'line-color': dark ? '#1e293b' : '#cbd5e1',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3, 17, 9],
-          'line-opacity': 0.75,
-        },
-      },
-      {
-        id: 'roads-core',
-        type: 'line',
-        source: 'roads',
-        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'visible' },
-        paint: {
-          'line-color': dark ? '#334155' : '#ffffff',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 6],
+          'line-color': dark ? '#1e293b' : '#d6d3c9',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 1.4, 18, 12],
           'line-opacity': 0.85,
         },
       },
-
-      // Student pedestrian walkways (toggleable)
       {
-        id: 'walkways-line',
+        id: 'walkways-surface',
         type: 'line',
         source: 'walkways',
-        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'visible' },
         paint: {
-          'line-color': dark ? '#34d399' : '#16a34a',
-          'line-width': 2,
-          'line-dasharray': [2, 2],
-          'line-opacity': 0.7,
+          'line-color': dark ? '#334155' : '#f5ebe0',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 0.9, 18, 8],
+          'line-opacity': 0.95,
         },
       },
 
-      // Glowing color-coded VIT shuttle routes
+      // 4. Physical Asphalt Campus Roads (meters-scaled curbs + asphalt + center lane markings!)
+      {
+        id: 'roads-curb',
+        type: 'line',
+        source: 'roads',
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'visible' },
+        paint: {
+          'line-color': dark ? '#0f172a' : '#94a3b8',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 3.2, 18, 34],
+        },
+      },
+      {
+        id: 'roads-asphalt',
+        type: 'line',
+        source: 'roads',
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'visible' },
+        paint: {
+          'line-color': dark ? '#1e293b' : '#475569',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 2.4, 18, 28],
+        },
+      },
+      {
+        id: 'roads-centerline',
+        type: 'line',
+        source: 'roads',
+        layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'visible' },
+        paint: {
+          'line-color': dark ? '#475569' : '#cbd5e1',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 0.5, 18, 2],
+          'line-dasharray': [3, 3],
+          'line-opacity': 0.75,
+        },
+      },
+
+      // 5. Color-coded Shuttle Route Ribbons on the Roads
       {
         id: 'shuttle-routes-glow',
         type: 'line',
@@ -187,9 +309,9 @@ function buildMapStyle(dark) {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 17, 13],
-          'line-blur': 6,
-          'line-opacity': dark ? 0.42 : 0.25,
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 5, 18, 22],
+          'line-blur': 4,
+          'line-opacity': dark ? 0.45 : 0.3,
         },
       },
       {
@@ -199,12 +321,12 @@ function buildMapStyle(dark) {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2.5, 17, 4.5],
-          'line-opacity': 0.92,
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 2.2, 18, 8],
+          'line-opacity': 0.9,
         },
       },
 
-      // Student shortest walking path to recommended boarding stop
+      // 6. Active Student Walking Path (glowing emerald guide)
       {
         id: 'walk-route-glow',
         type: 'line',
@@ -212,9 +334,9 @@ function buildMapStyle(dark) {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#10b981',
-          'line-width': 8,
+          'line-width': 10,
           'line-blur': 4,
-          'line-opacity': 0.4,
+          'line-opacity': 0.45,
         },
       },
       {
@@ -224,12 +346,87 @@ function buildMapStyle(dark) {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': dark ? '#34d399' : '#059669',
-          'line-width': 3.5,
+          'line-width': 4,
           'line-dasharray': [2, 1.5],
         },
       },
 
-      // True 3D Extruded VIT Buildings
+      // 7. Shuttle Stop Pads & Bus Ground Halos
+      {
+        id: 'stops-halo',
+        type: 'circle',
+        source: 'stops',
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'selected'], true], 15, 9],
+          'circle-color': ['case', ['==', ['get', 'selected'], true], '#f97316', dark ? '#38bdf8' : '#2563eb'],
+          'circle-opacity': 0.28,
+          'circle-pitch-alignment': 'map',
+        },
+      },
+      {
+        id: 'stops-dot',
+        type: 'circle',
+        source: 'stops',
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'selected'], true], 7.5, 5],
+          'circle-color': ['case', ['==', ['get', 'selected'], true], '#fb923c', '#ffffff'],
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': ['case', ['==', ['get', 'selected'], true], '#ea580c', dark ? '#38bdf8' : '#1d4ed8'],
+          'circle-pitch-alignment': 'map',
+        },
+      },
+      {
+        id: 'bus-ground-halo',
+        type: 'circle',
+        source: 'busHalos',
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'top'], true], 18, 11],
+          'circle-color': ['get', 'color'],
+          'circle-opacity': ['case', ['==', ['get', 'top'], true], 0.42, 0.22],
+          'circle-blur': 0.4,
+          'circle-pitch-alignment': 'map',
+        },
+      },
+
+      // 8. True 3D Volumetric Trees (Brown Trunks + Layered Green Foliage Crowns!)
+      {
+        id: 'trees-3d',
+        type: 'fill-extrusion',
+        source: 'trees3d',
+        paint: {
+          'fill-extrusion-color': [
+            'match',
+            ['get', 'part'],
+            'trunk',
+            dark ? '#5c4033' : '#78350f',
+            'crown',
+            [
+              'match',
+              ['get', 'shade'],
+              0,
+              dark ? '#10b981' : '#4ade80',
+              1,
+              dark ? '#059669' : '#22c55e',
+              dark ? '#34d399' : '#86efac',
+            ],
+            [
+              'match',
+              ['get', 'shade'],
+              0,
+              dark ? '#047857' : '#16a34a',
+              1,
+              dark ? '#065f46' : '#15803d',
+              dark ? '#059669' : '#22c55e',
+            ],
+          ],
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-opacity': 0.95,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+
+      // 9. Architectural 3D VIT Buildings
       {
         id: 'buildings-3d',
         type: 'fill-extrusion',
@@ -240,42 +437,33 @@ function buildMapStyle(dark) {
             'match',
             ['get', 'category'],
             'academic',
-            dark ? '#4f46e5' : '#6366f1',
+            dark ? '#4f46e5' : '#dbeafe',
             'landmark',
-            dark ? '#0284c7' : '#0ea5e9',
+            dark ? '#0284c7' : '#fef3c7',
             'hostel',
-            dark ? '#334155' : '#94a3b8',
+            dark ? '#334155' : '#fed7aa',
             'amenity',
-            dark ? '#475569' : '#cbd5e1',
-            dark ? '#1e293b' : '#cbd5e1',
+            dark ? '#475569' : '#e2e8f0',
+            dark ? '#1e293b' : '#f8fafc',
           ],
           'fill-extrusion-height': ['coalesce', ['get', 'height'], 12],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': dark ? 0.88 : 0.86,
+          'fill-extrusion-opacity': 0.96,
           'fill-extrusion-vertical-gradient': true,
         },
       },
 
-      // Stop pads
+      // 10. True 3D Oriented Shuttle Buses Gliding Along the Lanes!
       {
-        id: 'stops-halo',
-        type: 'circle',
-        source: 'stops',
+        id: 'buses-3d',
+        type: 'fill-extrusion',
+        source: 'buses3d',
         paint: {
-          'circle-radius': ['case', ['==', ['get', 'selected'], true], 14, 8],
-          'circle-color': ['case', ['==', ['get', 'selected'], true], '#f97316', dark ? '#38bdf8' : '#2563eb'],
-          'circle-opacity': 0.25,
-        },
-      },
-      {
-        id: 'stops-dot',
-        type: 'circle',
-        source: 'stops',
-        paint: {
-          'circle-radius': ['case', ['==', ['get', 'selected'], true], 7, 4.5],
-          'circle-color': ['case', ['==', ['get', 'selected'], true], '#fb923c', '#ffffff'],
-          'circle-stroke-width': 2.2,
-          'circle-stroke-color': ['case', ['==', ['get', 'selected'], true], '#ffffff', dark ? '#38bdf8' : '#1e293b'],
+          'fill-extrusion-color': ['get', 'color'],
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-opacity': 1,
+          'fill-extrusion-vertical-gradient': true,
         },
       },
     ],
@@ -285,10 +473,10 @@ function buildMapStyle(dark) {
 async function fetchJson(url) {
   try {
     const res = await fetch(url)
-    if (!res.ok) return null
-    return await res.json()
+    if (!res.ok) return EMPTY_FC
+    return (await res.json()) ?? EMPTY_FC
   } catch {
-    return null
+    return EMPTY_FC
   }
 }
 
@@ -300,7 +488,7 @@ export default function CampusMap3D({
   topBusId,
   clockSkewMs,
   focus,
-  theme, // 'dark' | 'light'
+  theme, // 'light' | 'dark'
   is3D,
   layers, // { buildings, roads, walkways }
   walkFrom,
@@ -309,160 +497,21 @@ export default function CampusMap3D({
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
-  const [mapReady, setMapReady] = useState(false)
-  const [campusData, setCampusData] = useState({
+  const campusDataRef = useRef({
+    ground: EMPTY_FC,
     buildings: EMPTY_FC,
     greenery: EMPTY_FC,
-    trees: EMPTY_FC,
+    trees3d: EMPTY_FC,
     roads: EMPTY_FC,
     walkways: EMPTY_FC,
   })
+  // Bus glide registry: bus_id -> { bus, marker, el, popup, curLng, curLat, startLng, startLat, targetLng, targetLat, heading, t0 }
+  const busStatesRef = useRef(new Map())
+  const latestPropsRef = useRef({ topBusId, clockSkewMs })
+  latestPropsRef.current = { topBusId, clockSkewMs }
 
-  // Smooth gliding marker registry: bus_id -> { marker, el, curLng, curLat, startLng, startLat, targetLng, targetLat, t0 }
-  const markersRef = useRef(new Map())
-  const animRef = useRef(null)
   const dark = theme === 'dark'
 
-  // 1. Load VIT Vellore 3D campus GeoJSON pack once.
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([
-      fetchJson(`${CAMPUS_BASE}/buildings.geojson`),
-      fetchJson(`${CAMPUS_BASE}/greenery.geojson`),
-      fetchJson(`${CAMPUS_BASE}/trees.geojson`),
-      fetchJson(`${CAMPUS_BASE}/roads.geojson`),
-      fetchJson(`${CAMPUS_BASE}/walkways.geojson`),
-    ]).then(([buildings, greenery, trees, roads, walkways]) => {
-      if (cancelled) return
-      setCampusData({
-        buildings: buildings ?? EMPTY_FC,
-        greenery: greenery ?? EMPTY_FC,
-        trees: trees ?? EMPTY_FC,
-        roads: roads ?? EMPTY_FC,
-        walkways: walkways ?? EMPTY_FC,
-      })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  // 2. Initialize MapLibre GL JS instance.
-  useEffect(() => {
-    if (!containerRef.current) return undefined
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: buildMapStyle(dark),
-      center: VIT_CENTER,
-      zoom: DEFAULT_ZOOM,
-      pitch: is3D ? PITCH_3D : 0,
-      bearing: is3D ? BEARING_3D : 0,
-      antialias: true,
-    })
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
-
-    const markReady = () => setMapReady(true)
-    map.on('style.load', markReady)
-    map.on('load', markReady)
-    if (map.isStyleLoaded()) markReady()
-    map.on('error', (e) => {
-      if (e?.error?.message) console.warn('[CampusMap3D]', e.error.message)
-    })
-
-    // Crisp floating VIT Vellore landmark pills
-    const landmarkMarkers = VIT_LANDMARKS.map((lm) => {
-      const el = document.createElement('div')
-      el.className = `vit-landmark vit-landmark--${dark ? 'dark' : 'light'}`
-      el.textContent = lm.name
-      return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([lm.lng, lm.lat]).addTo(map)
-    })
-
-    // Clickable 3D buildings popup
-    map.on('click', 'buildings-3d', (e) => {
-      const feat = e.features?.[0]
-      if (!feat) return
-      const name = feat.properties?.name || 'VIT Campus Building'
-      const height = feat.properties?.height
-      const cat = feat.properties?.category || 'campus'
-      new maplibregl.Popup({ closeButton: true, className: 'ml-popup' })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">${escapeHtml(cat)}${height ? ` · ~${Math.round(height)}m` : ''}</div></div>`,
-        )
-        .addTo(map)
-    })
-
-    // Clickable stop pads popup
-    map.on('click', 'stops-dot', (e) => {
-      const feat = e.features?.[0]
-      if (!feat) return
-      const name = feat.properties?.name || 'Shuttle Stop'
-      new maplibregl.Popup({ closeButton: true, className: 'ml-popup' })
-        .setLngLat(feat.geometry.coordinates)
-        .setHTML(`<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">VIT Shuttle Stop</div></div>`)
-        .addTo(map)
-    })
-
-    for (const lyr of ['buildings-3d', 'stops-dot']) {
-      map.on('mouseenter', lyr, () => {
-        map.getCanvas().style.cursor = 'pointer'
-      })
-      map.on('mouseleave', lyr, () => {
-        map.getCanvas().style.cursor = ''
-      })
-    }
-
-    mapRef.current = map
-    const markers = markersRef.current
-    return () => {
-      setMapReady(false)
-      for (const lm of landmarkMarkers) lm.remove()
-      for (const rec of markers.values()) rec.marker.remove()
-      markers.clear()
-      map.remove()
-      mapRef.current = null
-    }
-    // Re-init cleanly only on theme switch so all layers re-style cleanly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dark])
-
-  // 3. Smooth 2D / 3D pitch toggle (works immediately without waiting for network tiles).
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    map.easeTo({ pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 650 })
-  }, [is3D])
-
-  // 4. Recenter camera on VIT Vellore.
-  useEffect(() => {
-    if (!recenterSignal) return
-    const map = mapRef.current
-    if (!map) return
-    map.flyTo({ center: VIT_CENTER, zoom: DEFAULT_ZOOM, pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 850 })
-  }, [recenterSignal, is3D])
-
-  // 5. Push static VIT campus GeoJSON sources + toggle visibility.
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !mapReady) return
-    map.getSource('buildings')?.setData(campusData.buildings)
-    map.getSource('greenery')?.setData(campusData.greenery)
-    map.getSource('trees')?.setData(campusData.trees)
-    map.getSource('roads')?.setData(campusData.roads)
-    map.getSource('walkways')?.setData(campusData.walkways)
-  }, [campusData, mapReady])
-
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !mapReady) return
-    const vis = (on) => (on ? 'visible' : 'none')
-    map.setLayoutProperty('buildings-3d', 'visibility', vis(layers.buildings))
-    map.setLayoutProperty('roads-casing', 'visibility', vis(layers.roads))
-    map.setLayoutProperty('roads-core', 'visibility', vis(layers.roads))
-    map.setLayoutProperty('walkways-line', 'visibility', vis(layers.walkways))
-  }, [layers, mapReady])
-
-  // 6. Push shuttle routes & stops GeoJSON.
   const routesGeoJSON = useMemo(() => {
     const byId = new Map(stops.map((s) => [s.id, s]))
     const features = routes
@@ -497,20 +546,187 @@ export default function CampusMap3D({
     [stops, selectedStopId],
   )
 
+  const syncStaticSources = (map) => {
+    if (!map) return
+    const d = campusDataRef.current
+    map.getSource('ground')?.setData(d.ground)
+    map.getSource('buildings')?.setData(d.buildings)
+    map.getSource('greenery')?.setData(d.greenery)
+    map.getSource('trees3d')?.setData(d.trees3d)
+    map.getSource('roads')?.setData(d.roads)
+    map.getSource('walkways')?.setData(d.walkways)
+  }
+
+  // 1. Load VIT Vellore 3D world GeoJSON assets once and push immediately.
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      fetchJson(`${CAMPUS_BASE}/ground.geojson`),
+      fetchJson(`${CAMPUS_BASE}/buildings.geojson`),
+      fetchJson(`${CAMPUS_BASE}/greenery.geojson`),
+      fetchJson(`${CAMPUS_BASE}/trees3d.geojson`),
+      fetchJson(`${CAMPUS_BASE}/roads.geojson`),
+      fetchJson(`${CAMPUS_BASE}/walkways.geojson`),
+    ]).then(([ground, buildings, greenery, trees3d, roads, walkways]) => {
+      if (cancelled) return
+      campusDataRef.current = { ground, buildings, greenery, trees3d, roads, walkways }
+      syncStaticSources(mapRef.current)
+      updateWalkRoute(mapRef.current)
+    })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 2. Initialize pure 3D MapLibre Campus World (no external tiles -> loads in 1 frame!).
+  useEffect(() => {
+    if (!containerRef.current) return undefined
+    const d = campusDataRef.current
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: buildCampusWorldStyle(dark, {
+        ...d,
+        routes: routesGeoJSON,
+        stops: stopsGeoJSON,
+        walkRoute: EMPTY_FC,
+      }),
+      center: VIT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      pitch: is3D ? PITCH_3D : 0,
+      bearing: is3D ? BEARING_3D : 0,
+      maxPitch: 72,
+      antialias: true,
+    })
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
+
+    const onReady = () => {
+      syncStaticSources(map)
+      map.getSource('shuttleRoutes')?.setData(routesGeoJSON)
+      map.getSource('stops')?.setData(stopsGeoJSON)
+      applyLayerVisibility(map, layers)
+      updateWalkRoute(map)
+    }
+    map.on('load', onReady)
+
+    // Clickable 3D buildings, stops, and 3D buses
+    map.on('click', 'buildings-3d', (e) => {
+      const feat = e.features?.[0]
+      if (!feat) return
+      const name = feat.properties?.name || 'VIT Campus Building'
+      const height = feat.properties?.height
+      const cat = feat.properties?.category || 'campus'
+      new maplibregl.Popup({ closeButton: true, className: 'ml-popup' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">${escapeHtml(cat)}${height ? ` · ~${Math.round(height)}m` : ''}</div></div>`,
+        )
+        .addTo(map)
+    })
+
+    map.on('click', 'stops-dot', (e) => {
+      const feat = e.features?.[0]
+      if (!feat) return
+      const name = feat.properties?.name || 'Shuttle Stop'
+      new maplibregl.Popup({ closeButton: true, className: 'ml-popup' })
+        .setLngLat(feat.geometry.coordinates)
+        .setHTML(`<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">VIT Shuttle Stop</div></div>`)
+        .addTo(map)
+    })
+
+    map.on('click', 'buses-3d', (e) => {
+      const busId = e.features?.[0]?.properties?.bus_id
+      const rec = busStatesRef.current.get(Number(busId))
+      if (rec && !rec.popup.isOpen()) rec.marker.togglePopup()
+    })
+
+    for (const lyr of ['buildings-3d', 'stops-dot', 'buses-3d']) {
+      map.on('mouseenter', lyr, () => {
+        map.getCanvas().style.cursor = 'pointer'
+      })
+      map.on('mouseleave', lyr, () => {
+        map.getCanvas().style.cursor = ''
+      })
+    }
+
+    // Floating VIT Vellore landmark pills (strictly zero CSS transform transition!)
+    const landmarkMarkers = VIT_LANDMARKS.map((lm) => {
+      const el = document.createElement('div')
+      el.className = `vit-landmark vit-landmark--${dark ? 'dark' : 'light'}`
+      el.textContent = lm.name
+      return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([lm.lng, lm.lat]).addTo(map)
+    })
+
+    // Re-attach existing bus label tags onto the new map instance on theme toggle
+    const busStates = busStatesRef.current
+    for (const rec of busStates.values()) {
+      rec.marker.addTo(map)
+    }
+
+    mapRef.current = map
+    return () => {
+      for (const lm of landmarkMarkers) lm.remove()
+      for (const rec of busStates.values()) rec.marker.remove()
+      map.remove()
+      mapRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dark])
+
+  // 3. Smooth 2D / 3D pitch toggle & Recenter.
+  useEffect(() => {
+    mapRef.current?.easeTo({ pitch: is3D ? PITCH_3D : 0, bearing: is3D ? BEARING_3D : 0, duration: 650 })
+  }, [is3D])
+
+  useEffect(() => {
+    if (!recenterSignal) return
+    mapRef.current?.flyTo({
+      center: VIT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      pitch: is3D ? PITCH_3D : 0,
+      bearing: is3D ? BEARING_3D : 0,
+      duration: 850,
+    })
+  }, [recenterSignal, is3D])
+
+  // 4. Layer visibility toggles.
+  function applyLayerVisibility(map, l) {
+    if (!map || !map.getLayer('buildings-3d')) return
+    const vis = (on) => (on ? 'visible' : 'none')
+    map.setLayoutProperty('buildings-3d', 'visibility', vis(l.buildings))
+    map.setLayoutProperty('trees-3d', 'visibility', vis(l.buildings))
+    map.setLayoutProperty('roads-curb', 'visibility', vis(l.roads))
+    map.setLayoutProperty('roads-asphalt', 'visibility', vis(l.roads))
+    map.setLayoutProperty('roads-centerline', 'visibility', vis(l.roads))
+    map.setLayoutProperty('walkways-casing', 'visibility', vis(l.walkways))
+    map.setLayoutProperty('walkways-surface', 'visibility', vis(l.walkways))
+  }
+
+  useEffect(() => {
+    applyLayerVisibility(mapRef.current, layers)
+  }, [layers])
+
+  // 5. Update routes, stops, and student walking path whenever props change.
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady) return
-    map.getSource('shuttleRoutes')?.setData(routesGeoJSON)
-    map.getSource('stops')?.setData(stopsGeoJSON)
-  }, [routesGeoJSON, stopsGeoJSON, mapReady])
+    if (!map || !map.getSource('shuttleRoutes')) return
+    map.getSource('shuttleRoutes').setData(routesGeoJSON)
+    map.getSource('stops').setData(stopsGeoJSON)
+  }, [routesGeoJSON, stopsGeoJSON])
 
-  // 7. Compute & push student walking path on VIT walkways graph.
-  const walkGraph = useMemo(() => buildWalkGraph(campusData.walkways), [campusData.walkways])
-  const walkRouteGeoJSON = useMemo(() => {
-    if (!walkFrom || !walkTo) return EMPTY_FC
-    const res = findWalkPath(walkGraph, walkFrom, walkTo)
-    if (!res || res.path.length < 2) return EMPTY_FC
-    return {
+  function updateWalkRoute(map) {
+    if (!map || !map.getSource('walkRoute')) return
+    if (!walkFrom || !walkTo) {
+      map.getSource('walkRoute').setData(EMPTY_FC)
+      return
+    }
+    const g = buildWalkGraph(campusDataRef.current.walkways)
+    const res = findWalkPath(g, walkFrom, walkTo)
+    if (!res || res.path.length < 2) {
+      map.getSource('walkRoute').setData(EMPTY_FC)
+      return
+    }
+    map.getSource('walkRoute').setData({
       type: 'FeatureCollection',
       features: [
         {
@@ -519,43 +735,47 @@ export default function CampusMap3D({
           geometry: { type: 'LineString', coordinates: res.path.map(([lat, lng]) => [lng, lat]) },
         },
       ],
-    }
-  }, [walkGraph, walkFrom, walkTo])
+    })
+  }
 
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !mapReady) return
-    map.getSource('walkRoute')?.setData(walkRouteGeoJSON)
-  }, [walkRouteGeoJSON, mapReady])
+    updateWalkRoute(mapRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkFrom, walkTo])
 
-  // 8. Smooth gliding bus markers (requestAnimationFrame interpolation).
+  // 6. Update bus targets & roof label pills when WS bus positions arrive.
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
-
-    const now = Date.now() + clockSkewMs
     const perfNow = performance.now()
+    const now = Date.now() + clockSkewMs
     const seen = new Set()
 
     for (const bus of buses.values()) {
       seen.add(bus.bus_id)
       const stale = isStale(bus, now)
-      const highlight = bus.bus_id === topBusId
+      const isTop = bus.bus_id === topBusId
       const info = STATUS_INFO[bus.status] ?? STATUS_INFO.unknown
 
-      let rec = markersRef.current.get(bus.bus_id)
+      let rec = busStatesRef.current.get(bus.bus_id)
       if (!rec) {
-        const el = document.createElement('button')
-        el.type = 'button'
-        el.setAttribute('aria-label', `Shuttle ${bus.bus_id}`)
-        const popup = new maplibregl.Popup({ offset: 18, closeButton: true, className: 'ml-popup' })
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        // Wrapper element has ZERO CSS transition so MapLibre zoom/pan never lags or flies!
+        const wrap = document.createElement('div')
+        wrap.className = 'bus-tag-anchor'
+        const badge = document.createElement('button')
+        badge.type = 'button'
+        badge.setAttribute('aria-label', `Shuttle ${bus.bus_id}`)
+        wrap.appendChild(badge)
+
+        const popup = new maplibregl.Popup({ offset: 22, closeButton: true, className: 'ml-popup' })
+        const marker = new maplibregl.Marker({ element: wrap, anchor: 'bottom' })
           .setLngLat([bus.lng, bus.lat])
           .setPopup(popup)
-          .addTo(map)
+        if (map) marker.addTo(map)
+
         rec = {
+          bus,
           marker,
-          el,
+          badge,
           popup,
           curLng: bus.lng,
           curLat: bus.lat,
@@ -563,19 +783,26 @@ export default function CampusMap3D({
           startLat: bus.lat,
           targetLng: bus.lng,
           targetLat: bus.lat,
+          heading: 0.25,
           t0: perfNow,
         }
-        markersRef.current.set(bus.bus_id, rec)
-      } else if (rec.targetLng !== bus.lng || rec.targetLat !== bus.lat) {
-        rec.startLng = rec.curLng
-        rec.startLat = rec.curLat
-        rec.targetLng = bus.lng
-        rec.targetLat = bus.lat
-        rec.t0 = perfNow
+        busStatesRef.current.set(bus.bus_id, rec)
+      } else {
+        rec.bus = bus
+        const dLng = (bus.lng - rec.curLng) * Math.cos((bus.lat * Math.PI) / 180)
+        const dLat = bus.lat - rec.curLat
+        if (Math.hypot(dLng, dLat) > 1e-6) {
+          rec.heading = Math.atan2(dLat, dLng)
+          rec.startLng = rec.curLng
+          rec.startLat = rec.curLat
+          rec.targetLng = bus.lng
+          rec.targetLat = bus.lat
+          rec.t0 = perfNow
+        }
       }
 
-      rec.el.className = `bus-icon bus-icon--3d bus-icon--${bus.status}${stale ? ' bus-icon--stale' : ''}${highlight ? ' bus-icon--top' : ''}`
-      rec.el.textContent = String(bus.bus_id)
+      rec.badge.className = `bus-roof-pill bus-roof-pill--${bus.status}${stale ? ' bus-roof-pill--stale' : ''}${isTop ? ' bus-roof-pill--top' : ''}`
+      rec.badge.textContent = `B${bus.bus_id}`
       rec.popup.setHTML(
         `<div class="bus-popup">
           <div class="bus-popup__head">
@@ -591,49 +818,59 @@ export default function CampusMap3D({
       )
     }
 
-    for (const [id, rec] of markersRef.current.entries()) {
+    for (const [id, rec] of busStatesRef.current.entries()) {
       if (!seen.has(id)) {
         rec.marker.remove()
-        markersRef.current.delete(id)
+        busStatesRef.current.delete(id)
       }
     }
-  }, [buses, topBusId, clockSkewMs, mapReady])
+  }, [buses, topBusId, clockSkewMs])
 
-  // Continuous lightweight interpolation loop for butter-smooth gliding.
+  // 7. 60 fps WebGL 3D bus mesh + roof-tag glide loop.
   useEffect(() => {
-    if (!mapReady) return undefined
-    const GLIDE_MS = 2600
+    const GLIDE_MS = 2700
+    let animId = null
     let running = true
 
-    function frame(now) {
+    function tick(now) {
       if (!running) return
-      for (const rec of markersRef.current.values()) {
-        if (rec.curLng === rec.targetLng && rec.curLat === rec.targetLat) continue
-        const p = Math.min(1, (now - rec.t0) / GLIDE_MS)
-        rec.curLng = rec.startLng + (rec.targetLng - rec.startLng) * p
-        rec.curLat = rec.startLat + (rec.targetLat - rec.startLat) * p
-        rec.marker.setLngLat([rec.curLng, rec.curLat])
+      const map = mapRef.current
+      const records = [...busStatesRef.current.values()]
+      for (const rec of records) {
+        if (rec.curLng !== rec.targetLng || rec.curLat !== rec.targetLat) {
+          const p = Math.min(1, (now - rec.t0) / GLIDE_MS)
+          rec.curLng = rec.startLng + (rec.targetLng - rec.startLng) * p
+          rec.curLat = rec.startLat + (rec.targetLat - rec.startLat) * p
+          rec.marker.setLngLat([rec.curLng, rec.curLat])
+        }
       }
-      animRef.current = requestAnimationFrame(frame)
+      if (map && map.getSource('buses3d')) {
+        const { topBusId: topId, clockSkewMs: skew } = latestPropsRef.current
+        const { meshes, halos } = buildBuses3DGeoJSON(records, topId, skew)
+        map.getSource('buses3d').setData(meshes)
+        map.getSource('busHalos')?.setData(halos)
+      }
+      animId = requestAnimationFrame(tick)
     }
-    animRef.current = requestAnimationFrame(frame)
+
+    animId = requestAnimationFrame(tick)
     return () => {
       running = false
-      if (animRef.current) cancelAnimationFrame(animRef.current)
+      if (animId) cancelAnimationFrame(animId)
     }
-  }, [mapReady])
+  }, [])
 
-  // 9. Focus bus on demand ("Show bus on map" / clicking Nearby Bus).
+  // 8. Fly to focused shuttle on demand.
   useEffect(() => {
     if (!focus) return
     const map = mapRef.current
-    const rec = markersRef.current.get(focus.busId)
+    const rec = busStatesRef.current.get(focus.busId)
     if (!map || !rec) return
-    map.flyTo({ center: [rec.curLng, rec.curLat], zoom: Math.max(map.getZoom(), 16.8), duration: 750 })
+    map.flyTo({ center: [rec.curLng, rec.curLat], zoom: Math.max(map.getZoom(), 17.2), duration: 750 })
     if (!rec.popup.isOpen()) rec.marker.togglePopup()
   }, [focus])
 
-  return <div ref={containerRef} className="map map--3d" aria-label="VIT Vellore 3D live campus transit map" />
+  return <div ref={containerRef} className="map map--3d" aria-label="VIT Vellore 3D campus world" />
 }
 
 function escapeHtml(s) {

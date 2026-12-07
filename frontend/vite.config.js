@@ -4,6 +4,11 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    // maplibre-gl v5 is pure ESM with a relative ./maplibre-gl-worker.mjs worker;
+    // excluding it from pre-bundling avoids 504s on the worker in dev.
+    exclude: ['maplibre-gl'],
+  },
   server: {
     // Same origin for the browser, so the backend needs no CORS.
     proxy: {
