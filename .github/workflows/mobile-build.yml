@@ -1,0 +1,113 @@
+name: Build Mobile Apps (iOS & Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional default backend URL (e.g. https://api.scmts.vit.ac.in or http://192.168.1.10:8080)'
+        required: false
+        default: ''
+  push:
+    branches: [master]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/mobile-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ios-ipa:
+    name: Build iOS (.ipa)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies & sync Capacitor iOS
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      - name: Build unsigned iOS app bundle (xcodebuild)
+        working-directory: frontend/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package SCMTS-Transit-iOS.ipa
+        working-directory: frontend/ios/App
+        run: |
+          mkdir -p dist-ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app dist-ipa/Payload/App.app
+          cd dist-ipa
+          zip -r -y SCMTS-Transit-iOS.ipa Payload
+
+      - name: Upload iOS .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCMTS-Transit-iOS-ipa
+          path: frontend/ios/App/dist-ipa/SCMTS-Transit-iOS.ipa
+          retention-days: 30
+
+  android-apk:
+    name: Build Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies & sync Capacitor Android
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Assemble debug APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk SCMTS-Transit-Android.apk
+
+      - name: Upload Android .apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCMTS-Transit-Android-apk
+          path: frontend/android/SCMTS-Transit-Android.apk
+          retention-days: 30
