@@ -411,6 +411,14 @@ func refineRecommendations(m *eta.Model, gate *eta.TrustGate, recs []ranking.Rec
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
+		scoreI := ranking.WalkMinutes(out[i].WalkDistanceM) + out[i].EtaMinutes
+		scoreJ := ranking.WalkMinutes(out[j].WalkDistanceM) + out[j].EtaMinutes
+		if scoreI != scoreJ {
+			return scoreI < scoreJ
+		}
+		if out[i].WalkDistanceM != out[j].WalkDistanceM {
+			return out[i].WalkDistanceM < out[j].WalkDistanceM
+		}
 		if out[i].EtaMinutes != out[j].EtaMinutes {
 			return out[i].EtaMinutes < out[j].EtaMinutes
 		}

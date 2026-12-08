@@ -11,7 +11,8 @@ const (
 	earthRadiusM     = 6371000.0
 	minSpeedKmh      = 10.0
 	defaultSpeedKmh  = 20.0
-	maxWalkDistanceM = 1000.0
+	walkMetersPerMin = 80.0 // ~4.8 km/h campus walking speed
+	maxWalkDistanceM = 600.0
 	maxResults       = 3
 	statusOutOfServ  = "out_of_service"
 	statusBreak      = "break"
@@ -49,17 +50,18 @@ type Bus struct {
 
 // Recommendation matches one item of the POST /trip/create response.
 type Recommendation struct {
-	BusID       int64  `json:"bus_id"`
-	RouteID     int64  `json:"route_id"`
-	BoardStopID int64  `json:"board_stop_id"`
-	DistanceM   int    `json:"distance_m"`
-	EtaMinutes  int    `json:"eta_minutes"`
-	EtaLowMin   *int   `json:"eta_low_min,omitempty"`
-	EtaHighMin  *int   `json:"eta_high_min,omitempty"`
-	RideMinutes int    `json:"ride_minutes,omitempty"`
-	EtaSource   string `json:"eta_source,omitempty"`
-	Crowding    string `json:"crowding,omitempty"` // low | moderate | high
-	Rank        int    `json:"rank"`
+	BusID         int64  `json:"bus_id"`
+	RouteID       int64  `json:"route_id"`
+	BoardStopID   int64  `json:"board_stop_id"`
+	WalkDistanceM int    `json:"walk_distance_m,omitempty"`
+	DistanceM     int    `json:"distance_m"`
+	EtaMinutes    int    `json:"eta_minutes"`
+	EtaLowMin     *int   `json:"eta_low_min,omitempty"`
+	EtaHighMin    *int   `json:"eta_high_min,omitempty"`
+	RideMinutes   int    `json:"ride_minutes,omitempty"`
+	EtaSource     string `json:"eta_source,omitempty"`
+	Crowding      string `json:"crowding,omitempty"` // low | moderate | high
+	Rank          int    `json:"rank"`
 }
 
 // Haversine returns the great-circle distance in meters between a and b.
@@ -105,35 +107,40 @@ func Rank(origin Point, destinationStopID int64, buses []Bus, routes []Route) []
 
 		var distanceM, rideDistM int
 		if len(route.Path) >= 2 {
-			sBoard, totalLen := ProjectAlongPath(route.Path, board.Pos)
+			sBoard, _ := ProjectAlongPath(route.Path, board.Pos)
 			sDest, _ := ProjectAlongPath(route.Path, dest.Pos)
 			sBus, _ := ProjectAlongPath(route.Path, b.Pos)
-			if sBus <= sBoard {
-				distanceM = int(math.Round(sBoard - sBus))
-			} else {
-				// Bus already passed the boarding stop on the outbound leg; estimate
-				// turnaround distance along the ping-pong route.
-				distanceM = int(math.Round((totalLen - sBus) + (totalLen - sBoard)))
-			}
+			// Exact along-route road distance between bus and boarding stop.
+			distanceM = int(math.Round(math.Abs(sBoard - sBus)))
 			rideDistM = int(math.Round(math.Max(0, sDest-sBoard)))
 		} else {
 			distanceM = int(math.Round(Haversine(b.Pos, board.Pos)))
 			rideDistM = int(math.Round(RouteDistanceM(route.Stops, boardIdx, destIdx)))
 		}
 
+		walkM := int(math.Round(walkDist))
 		recs = append(recs, Recommendation{
-			BusID:       b.ID,
-			RouteID:     route.ID,
-			BoardStopID: board.ID,
-			DistanceM:   distanceM,
-			EtaMinutes:  etaMinutes(distanceM, b.SpeedKmh),
-			RideMinutes: etaMinutes(rideDistM, defaultSpeedKmh),
-			EtaSource:   "rule",
-			Crowding:    crowdingLevel(b.PassengersLogged),
+			BusID:         b.ID,
+			RouteID:       route.ID,
+			BoardStopID:   board.ID,
+			WalkDistanceM: walkM,
+			DistanceM:     distanceM,
+			EtaMinutes:    etaMinutes(distanceM, b.SpeedKmh),
+			RideMinutes:   etaMinutes(rideDistM, defaultSpeedKmh),
+			EtaSource:     "rule",
+			Crowding:      crowdingLevel(b.PassengersLogged),
 		})
 	}
 
 	sort.Slice(recs, func(i, j int) bool {
+		scoreI := WalkMinutes(recs[i].WalkDistanceM) + recs[i].EtaMinutes
+		scoreJ := WalkMinutes(recs[j].WalkDistanceM) + recs[j].EtaMinutes
+		if scoreI != scoreJ {
+			return scoreI < scoreJ
+		}
+		if recs[i].WalkDistanceM != recs[j].WalkDistanceM {
+			return recs[i].WalkDistanceM < recs[j].WalkDistanceM
+		}
 		if recs[i].EtaMinutes != recs[j].EtaMinutes {
 			return recs[i].EtaMinutes < recs[j].EtaMinutes
 		}
@@ -252,6 +259,14 @@ func ProjectAlongPath(path []Point, p Point) (float64, float64) {
 		totalLen += segLen
 	}
 	return bestAlong, totalLen
+}
+
+// WalkMinutes converts walking distance in meters to whole minutes (~4.8 km/h).
+func WalkMinutes(walkDistanceM int) int {
+	if walkDistanceM <= 30 {
+		return 0
+	}
+	return int(math.Ceil(float64(walkDistanceM) / walkMetersPerMin))
 }
 
 // etaMinutes converts a distance to whole minutes (rounded up).
