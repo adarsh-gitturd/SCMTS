@@ -28,6 +28,8 @@ func TestParseOrigins(t *testing.T) {
 		{"one", "http://localhost:5173", []string{"http://localhost:5173"}, false},
 		{"several with spaces", " http://localhost:5173 , https://scmts.example.com ",
 			[]string{"http://localhost:5173", "https://scmts.example.com"}, false},
+		{"capacitor native origin", "capacitor://localhost,http://localhost",
+			[]string{"capacitor://localhost", "http://localhost"}, false},
 		{"lowercased", "HTTP://LocalHost:5173", []string{"http://localhost:5173"}, false},
 		{"empty parts skipped", "http://a.test,,", []string{"http://a.test"}, false},
 		{"empty", "", nil, true},

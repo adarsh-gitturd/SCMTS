@@ -18,6 +18,15 @@ export function etaText(minutes) {
   return minutes === 0 ? 'under 1 min' : `${minutes} min`
 }
 
+// Human-friendly walking summary matching backend ranking.WalkMinutes (~80 m/min, <= 30m = 0 min).
+export function walkSummaryText(walkDistanceM) {
+  if (!Number.isInteger(walkDistanceM) || walkDistanceM <= 30) {
+    return 'At boarding stop'
+  }
+  const mins = Math.max(1, Math.ceil(walkDistanceM / 80))
+  return `Walk ${formatDistance(walkDistanceM)} (~${mins} min)`
+}
+
 export function speedText(speed) {
   return Number.isFinite(speed) ? `${Math.round(speed)} km/h` : 'speed n/a'
 }

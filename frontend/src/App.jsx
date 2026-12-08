@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AdminLayout from './admin/AdminLayout.jsx'
 import AdminLoading from './admin/AdminLoading.jsx'
@@ -7,6 +7,7 @@ import RequireAdmin from './admin/RequireAdmin.jsx'
 import { RedirectIfAuthed, RequireAuth } from './auth/guards.jsx'
 import DriverPage from './driver/DriverPage.jsx'
 import HistoryPage from './history/HistoryPage.jsx'
+import { initNativeShell } from './mobile/nativeBridge.js'
 import HomePage from './pages/HomePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 
@@ -50,6 +51,8 @@ function AdminPage({ title, children }) {
 }
 
 export default function App() {
+  useEffect(() => initNativeShell(), [])
+
   return (
     <Routes>
       <Route

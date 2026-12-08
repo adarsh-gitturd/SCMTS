@@ -38,7 +38,7 @@ func ParseOrigins(s string) ([]string, error) {
 			return nil, fmt.Errorf("origin %q: wildcards are not allowed", o)
 		}
 		u, err := url.Parse(o)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "capacitor") || u.Host == "" ||
 			u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 			return nil, fmt.Errorf("origin %q: want scheme://host[:port]", o)
 		}

@@ -1,5 +1,8 @@
-// The one place that decides where the login is kept: sessionStorage
-// (survives a refresh, cleared when the tab closes).
+// The one place that decides where the login is kept:
+// - Native Capacitor / installed standalone PWA: localStorage (survives app restarts until JWT expires)
+// - Regular desktop browser tabs: sessionStorage (survives refresh, cleared when tab closes)
+import { shouldPersistAuth } from '../mobile/platform.js'
+
 const KEY = 'scmts.auth'
 
 // Reads the JWT exp claim (seconds). Decoding only; the signature is checked by the backend.
@@ -22,9 +25,10 @@ export function isTokenValid(token) {
 
 // Returns {token, user} or null. Drops malformed or expired logins.
 export function loadAuth() {
-  let saved
+  let saved = null
   try {
-    saved = JSON.parse(sessionStorage.getItem(KEY))
+    const raw = sessionStorage.getItem(KEY) ?? (shouldPersistAuth() ? localStorage.getItem(KEY) : null)
+    saved = raw ? JSON.parse(raw) : null
   } catch {
     saved = null
   }
@@ -37,8 +41,12 @@ export function loadAuth() {
 }
 
 export function saveAuth(auth) {
+  const json = JSON.stringify(auth)
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(auth))
+    sessionStorage.setItem(KEY, json)
+    if (shouldPersistAuth()) {
+      localStorage.setItem(KEY, json)
+    }
   } catch {
     // Storage unavailable (e.g. private mode quota): stay logged in for this page only.
   }
@@ -47,6 +55,7 @@ export function saveAuth(auth) {
 export function clearAuth() {
   try {
     sessionStorage.removeItem(KEY)
+    localStorage.removeItem(KEY)
   } catch {
     // Nothing stored.
   }

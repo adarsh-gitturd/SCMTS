@@ -1,3 +1,5 @@
+import { isCapacitorNative, nativeGetCurrentPosition } from '../mobile/nativeBridge.js'
+
 const TIMEOUT_MS = 8000 // browser timeout, starts after permission is granted
 const GUARD_MS = 20_000 // our own limit, also covers an unanswered permission prompt
 const MAX_AGE_MS = 60_000
@@ -5,6 +7,9 @@ const MAX_AGE_MS = 60_000
 // One position fix -> { lat, lng }. Rejects with an Error whose .reason is
 // 'denied' | 'unavailable' | 'timeout' | 'unsupported'. Nothing is logged or stored.
 export function getPosition() {
+  if (isCapacitorNative()) {
+    return nativeGetCurrentPosition(TIMEOUT_MS, MAX_AGE_MS)
+  }
   return new Promise((resolve, reject) => {
     const fail = (reason) => {
       const err = new Error(`location ${reason}`)

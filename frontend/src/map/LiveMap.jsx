@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import AlertsStrip from '../alerts/AlertsStrip.jsx'
 import AdvisorCard from '../advisor/AdvisorCard.jsx'
-import { nearbyReference } from '../advisor/advisorLogic.js'
+import { etaText, nearbyReference, walkSummaryText } from '../advisor/advisorLogic.js'
 import NearbyBuses from '../advisor/NearbyBuses.jsx'
 import { useBusRoutes } from '../advisor/useBusRoutes.js'
+import AlertsStrip from '../alerts/AlertsStrip.jsx'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
+import BottomSheet from '../mobile/BottomSheet.jsx'
+import { hapticTap } from '../mobile/nativeBridge.js'
+import { stopLabel } from '../trip/tripLogic.js'
 import TripPanel from '../trip/TripPanel.jsx'
 import { useTripRequest } from '../trip/useTripRequest.js'
 import CampusMap3D from './CampusMap3D.jsx'
@@ -53,10 +56,12 @@ export default function LiveMap() {
   const [destId, setDestId] = useState(null)
   const [originId, setOriginId] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [theme, setTheme] = useState('light') // 'light' (Sunlit 3D Campus) | 'dark' (Evening 3D)
+  const [theme, setTheme] = useState('light') // 'light' | 'satellite' | 'dark'
   const [is3D, setIs3D] = useState(true)
   const [recenterSignal, setRecenterSignal] = useState(0)
   const [layers, setLayers] = useState({ buildings: true, roads: true, walkways: true })
+  const [layersMenuOpen, setLayersMenuOpen] = useState(false)
+  const [sheetSnap, setSheetSnap] = useState('half')
 
   const isStudent = user?.role === 'student'
   const busRoutes = useBusRoutes(isStudent)
@@ -72,12 +77,39 @@ export default function LiveMap() {
     [result, manualOriginId, stopsById],
   )
 
-  const showBus = useCallback((busId) => setFocus((f) => ({ busId, n: (f?.n ?? 0) + 1 })), [])
-
-  function changeDestination(id) {
-    setDestId(id)
-    trip.reset()
+  // Auto-open sheet to 'half' whenever a fresh trip recommendation arrives
+  const activeTripId = result?.trip_id ?? null
+  const [seenTripId, setSeenTripId] = useState(null)
+  if (activeTripId !== seenTripId) {
+    setSeenTripId(activeTripId)
+    if (activeTripId !== null) setSheetSnap('half')
   }
+
+  // Focusing a shuttle collapses mobile sheet to 'peek' so the 3D shuttle is clearly visible
+  const showBus = useCallback((busId) => {
+    setFocus((f) => ({ busId, n: (f?.n ?? 0) + 1 }))
+    setSheetSnap('peek')
+  }, [])
+
+  const changeDestination = useCallback(
+    (id) => {
+      setDestId(id)
+      trip.reset()
+      if (id !== null) {
+        setSheetSnap((s) => (s === 'peek' ? 'half' : s))
+      }
+    },
+    [trip],
+  )
+
+  const handleSelectStopFromMap = useCallback(
+    (id) => {
+      if (!isStudent) return
+      hapticTap('light')
+      changeDestination(id)
+    },
+    [isStudent, changeDestination],
+  )
 
   const walkFrom = manualOriginId !== null ? (stopsById.get(manualOriginId) ?? null) : null
   const walkTo = topRec ? (stopsById.get(topRec.board_stop_id) ?? null) : null
@@ -94,8 +126,24 @@ export default function LiveMap() {
     return { total: buses.size, onRoute, delayed, other }
   }, [buses])
 
+  const peekTitle = topRec
+    ? `Shuttle #${topRec.bus_id} · ETA ${etaText(topRec.eta_minutes)}`
+    : destId !== null
+      ? `To ${stopLabel(stopsById, destId)}`
+      : 'Find a campus shuttle'
+
+  const peekSub = topRec
+    ? `${walkSummaryText(topRec.walk_distance_m)} · ${stopLabel(stopsById, topRec.board_stop_id)}`
+    : `${fleetCounts.onRoute} shuttles active across VIT`
+
+  const cycleTheme = () => {
+    hapticTap('light')
+    setTheme((t) => (t === 'light' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
+  }
+
   return (
     <section className={`map-wrap map-wrap--${theme}`}>
+      {/* Desktop map bar (>= 768px) */}
       <div className="map-bar">
         <div className="map-bar__left">
           <ConnectionStatus conn={conn} />
@@ -118,13 +166,7 @@ export default function LiveMap() {
           >
             {is3D ? '3D View' : '2D View'}
           </button>
-          <button
-            type="button"
-            className="layer-chip layer-chip--theme"
-            onClick={() =>
-              setTheme((t) => (t === 'light' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
-            }
-          >
+          <button type="button" className="layer-chip layer-chip--theme" onClick={cycleTheme}>
             {theme === 'light' ? '🛰 Satellite' : theme === 'satellite' ? '☾ Midnight' : '☀ Daylight'}
           </button>
           <button
@@ -133,7 +175,7 @@ export default function LiveMap() {
             aria-pressed={layers.buildings}
             onClick={() => setLayers((l) => ({ ...l, buildings: !l.buildings }))}
           >
-            Buildings & Trees
+            Buildings &amp; Trees
           </button>
           <button
             type="button"
@@ -151,11 +193,7 @@ export default function LiveMap() {
           >
             Walkways
           </button>
-          <button
-            type="button"
-            className="layer-chip"
-            onClick={() => setRecenterSignal((n) => n + 1)}
-          >
+          <button type="button" className="layer-chip" onClick={() => setRecenterSignal((n) => n + 1)}>
             Recenter
           </button>
         </div>
@@ -171,8 +209,123 @@ export default function LiveMap() {
         <p className="map-loading">Loading VIT Vellore 3D campus map…</p>
       ) : (
         <div className="map-area">
+          {/* Floating Mobile Top HUD (< 768px) */}
+          <div className="mobile-hud-top">
+            <div className="mobile-hud-brand">
+              <span className="mobile-hud-badge">VIT</span>
+              <ConnectionStatus conn={conn} />
+              {fleetCounts.total > 0 && (
+                <span className="mobile-hud-count">
+                  {fleetCounts.onRoute} live{fleetCounts.delayed > 0 ? ` · ${fleetCounts.delayed} slow` : ''}
+                </span>
+              )}
+            </div>
+            {error && <p className="mobile-hud-error">{error}</p>}
+          </div>
+
+          {/* Floating Mobile Right-Edge Map Quick-Action FABs (< 768px) */}
+          <div className="mobile-map-fabs" role="group" aria-label="Map quick controls">
+            <button
+              type="button"
+              className={`map-fab${is3D ? ' map-fab--active' : ''}`}
+              aria-pressed={is3D}
+              aria-label={is3D ? 'Switch to 2D map' : 'Switch to 3D map'}
+              onClick={() => {
+                hapticTap('light')
+                setIs3D((v) => !v)
+              }}
+            >
+              {is3D ? '3D' : '2D'}
+            </button>
+            <button
+              type="button"
+              className="map-fab"
+              aria-label="Switch map theme"
+              onClick={cycleTheme}
+            >
+              {theme === 'light' ? '🛰' : theme === 'satellite' ? '☾' : '☀'}
+            </button>
+            <button
+              type="button"
+              className={`map-fab${layersMenuOpen ? ' map-fab--active' : ''}`}
+              aria-expanded={layersMenuOpen}
+              aria-label="Toggle map layers"
+              onClick={() => {
+                hapticTap('light')
+                setLayersMenuOpen((o) => !o)
+              }}
+            >
+              ☰
+            </button>
+            <button
+              type="button"
+              className="map-fab"
+              aria-label="Recenter campus map"
+              onClick={() => {
+                hapticTap('light')
+                setRecenterSignal((n) => n + 1)
+              }}
+            >
+              ◎
+            </button>
+          </div>
+
+          {layersMenuOpen && (
+            <div className="mobile-layers-popover" role="dialog" aria-label="Map layers">
+              <button
+                type="button"
+                className={`mobile-layer-toggle${layers.buildings ? ' mobile-layer-toggle--on' : ''}`}
+                aria-pressed={layers.buildings}
+                onClick={() => setLayers((l) => ({ ...l, buildings: !l.buildings }))}
+              >
+                <span>🏛 3D Buildings &amp; Trees</span>
+                <span>{layers.buildings ? 'On' : 'Off'}</span>
+              </button>
+              <button
+                type="button"
+                className={`mobile-layer-toggle${layers.roads ? ' mobile-layer-toggle--on' : ''}`}
+                aria-pressed={layers.roads}
+                onClick={() => setLayers((l) => ({ ...l, roads: !l.roads }))}
+              >
+                <span>🛣 Shuttle Roads</span>
+                <span>{layers.roads ? 'On' : 'Off'}</span>
+              </button>
+              <button
+                type="button"
+                className={`mobile-layer-toggle${layers.walkways ? ' mobile-layer-toggle--on' : ''}`}
+                aria-pressed={layers.walkways}
+                onClick={() => setLayers((l) => ({ ...l, walkways: !l.walkways }))}
+              >
+                <span>🚶 Campus Walkways</span>
+                <span>{layers.walkways ? 'On' : 'Off'}</span>
+              </button>
+            </div>
+          )}
+
+          <CampusMap3D
+            routes={routes}
+            stops={stops}
+            buses={buses}
+            selectedStopId={destId}
+            topBusId={topBusId}
+            clockSkewMs={clockSkewMs}
+            focus={focus}
+            theme={theme}
+            is3D={is3D}
+            layers={layers}
+            walkFrom={walkFrom}
+            walkTo={walkTo}
+            recenterSignal={recenterSignal}
+            onSelectStop={handleSelectStopFromMap}
+          />
+
           {isStudent && stops.length > 0 && (
-            <div className="side-panel">
+            <BottomSheet
+              snap={sheetSnap}
+              onSnapChange={setSheetSnap}
+              peekTitle={peekTitle}
+              peekSub={peekSub}
+            >
               <TripPanel
                 stops={stops}
                 destId={destId}
@@ -198,24 +351,8 @@ export default function LiveMap() {
                 clockSkewMs={clockSkewMs}
                 onShowBus={showBus}
               />
-            </div>
+            </BottomSheet>
           )}
-
-          <CampusMap3D
-            routes={routes}
-            stops={stops}
-            buses={buses}
-            selectedStopId={destId}
-            topBusId={topBusId}
-            clockSkewMs={clockSkewMs}
-            focus={focus}
-            theme={theme}
-            is3D={is3D}
-            layers={layers}
-            walkFrom={walkFrom}
-            walkTo={walkTo}
-            recenterSignal={recenterSignal}
-          />
 
           <div className="map-legend" aria-label="Map legend">
             <span>

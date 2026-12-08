@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
+import { hapticSuccess, hapticTap, isCapacitorNative, startDriverGpsWatch } from '../mobile/nativeBridge.js'
 import {
   buildLocationBody,
   FORBIDDEN_MESSAGE,
@@ -72,7 +73,7 @@ export function useDriverShift() {
   const cancelableRef = useRef(false)
   const statusBusyRef = useRef(false)
   const sendingRef = useRef(false) // a location POST is in flight
-  const watchIdRef = useRef(null)
+  const stopWatchRef = useRef(null)
   const timerRef = useRef(null)
   const fixRef = useRef(null) // latest fix only: { latitude, longitude, speed }; never logged
   const failStreakRef = useRef(0)
@@ -91,8 +92,8 @@ export function useDriverShift() {
       mountedRef.current = false
       shiftIdRef.current += 1
       phaseRef.current = 'idle'
-      if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current)
-      watchIdRef.current = null
+      if (stopWatchRef.current) stopWatchRef.current()
+      stopWatchRef.current = null
       clearInterval(timerRef.current)
       timerRef.current = null
       releaseWake(wakeRef)
@@ -107,8 +108,8 @@ export function useDriverShift() {
   // Stops the watch, the timer and the wake lock, and drops all running requests.
   function stopLocal() {
     shiftIdRef.current += 1
-    if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current)
-    watchIdRef.current = null
+    if (stopWatchRef.current) stopWatchRef.current()
+    stopWatchRef.current = null
     clearInterval(timerRef.current)
     timerRef.current = null
     releaseWake(wakeRef)
@@ -126,26 +127,25 @@ export function useDriverShift() {
   }
 
   function startWatch(id) {
-    if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current)
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => {
+    if (stopWatchRef.current) stopWatchRef.current()
+    stopWatchRef.current = startDriverGpsWatch({
+      onFix: (coords) => {
         if (!current(id)) return
-        const c = pos.coords
-        fixRef.current = { latitude: c.latitude, longitude: c.longitude, speed: c.speed }
+        fixRef.current = coords
         setState((s) => (s.gpsWaiting ? { ...s, gpsWaiting: false } : s))
         if (phaseRef.current === 'starting' && cancelableRef.current) void beginShift(id)
       },
-      (err) => {
+      onDenied: () => {
         if (!current(id)) return
-        if (err.code === err.PERMISSION_DENIED) {
-          stopShift(DENIED_MESSAGE)
-          return
-        }
+        stopShift(DENIED_MESSAGE)
+      },
+      onWaiting: () => {
+        if (!current(id)) return
         // Timeout or unavailable: the watch keeps trying; sharing keeps sending the last fix.
         setState((s) => (s.gpsWaiting ? s : { ...s, gpsWaiting: true }))
       },
-      WATCH_OPTIONS,
-    )
+      watchOptions: WATCH_OPTIONS,
+    })
   }
 
   function startTimer(id) {
@@ -188,6 +188,7 @@ export function useDriverShift() {
     failStreakRef.current = 0
     startTimer(id)
     acquireWake(wakeRef, () => current(id) && phaseRef.current === 'sharing')
+    hapticSuccess()
     setState((s) => ({ ...s, phase: 'sharing', status: 'on_route', lastSentAt: sentAt, message: null }))
   }
 
@@ -232,7 +233,7 @@ export function useDriverShift() {
 
   function start() {
     if (phaseRef.current !== 'idle') return
-    if (!window.isSecureContext || !('geolocation' in navigator)) {
+    if (!isCapacitorNative() && (!window.isSecureContext || !('geolocation' in navigator))) {
       setState((s) => ({ ...s, message: UNSUPPORTED_MESSAGE }))
       return
     }
@@ -304,6 +305,7 @@ export function useDriverShift() {
         setState((s) => ({ ...s, statusBusy: false, statusMessage: statusErrorMessage(500) }))
         return
       }
+      hapticTap('medium')
       setState((s) => ({
         ...s,
         statusBusy: false,

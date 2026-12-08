@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
+import { hapticSuccess, hapticTap } from '../mobile/nativeBridge.js'
 import { getPosition } from './geolocation.js'
 import { buildTripRequest, originFallbackMessage, parseTripResponse, tripErrorMessage } from './tripLogic.js'
 
@@ -68,6 +69,7 @@ export function useTripRequest() {
         setState((s) => ({ ...s, phase: 'error', error: tripErrorMessage(500) }))
         return
       }
+      hapticSuccess()
       setState((s) => ({ ...s, phase: 'success', result: { ...result, received_at: Date.now() }, error: null }))
     } finally {
       // A reset during the request already freed the guard for the next one.
@@ -86,8 +88,17 @@ export function useTripRequest() {
   const retryLocation = useCallback(() => {
     reqRef.current += 1
     busyRef.current = false
+    hapticTap('light')
     setState(IDLE)
   }, [])
 
-  return { state, submit, reset, retryLocation }
+  // Lets the student pick their starting stop manually (e.g. pre-planning or indoor GPS).
+  const chooseManualOrigin = useCallback(() => {
+    reqRef.current += 1
+    busyRef.current = false
+    hapticTap('light')
+    setState({ ...IDLE, originMode: 'manual', notice: null })
+  }, [])
+
+  return { state, submit, reset, retryLocation, chooseManualOrigin }
 }

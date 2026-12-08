@@ -1,0 +1,16 @@
+{
+  "appId": "edu.vit.scmts",
+  "appName": "SCMTS Transit",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#0f172a"
+    }
+  }
+}

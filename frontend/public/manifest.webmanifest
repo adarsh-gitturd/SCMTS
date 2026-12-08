@@ -1,0 +1,19 @@
+{
+  "name": "SCMTS · VIT Campus Transit",
+  "short_name": "SCMTS",
+  "description": "Smart Campus Mobility Transportation System for VIT Vellore students and shuttle drivers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

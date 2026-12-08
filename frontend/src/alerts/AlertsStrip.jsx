@@ -46,11 +46,13 @@ export default function AlertsStrip({ buses, conn, busRoutes, routeNames, top })
 
 const AlertList = memo(function AlertList({ alerts, onDismiss }) {
   const [expanded, setExpanded] = useState(false)
-  const rows = expanded ? alerts : alerts.slice(0, VISIBLE_LIMIT)
-  const hidden = alerts.length - VISIBLE_LIMIT
+  const isMobile = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
+  const limit = isMobile ? 1 : VISIBLE_LIMIT
+  const rows = expanded ? alerts : alerts.slice(0, limit)
+  const hidden = alerts.length - limit
 
   return (
-    <div className="alerts__box">
+    <div className={`alerts__box${!expanded && isMobile ? ' alerts__box--compact' : ''}`}>
       <ul className="alerts__list">
         {rows.map((a) => (
           <li key={a.key} data-key={a.key} className={`alerts__item${a.tag ? ' alerts__item--trip' : ''}`}>

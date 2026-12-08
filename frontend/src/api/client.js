@@ -1,4 +1,6 @@
-// Single place for fetch calls. Paths go through the Vite dev proxy (/auth, /api).
+// Single place for fetch calls. Paths go through the Vite dev proxy (/auth, /api)
+// on web, or resolve against getApiBaseUrl() inside Capacitor Android / iOS apps.
+import { getApiBaseUrl, resolveApiUrl } from '../mobile/platform.js'
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -28,7 +30,7 @@ async function request(method, path, body) {
 
   let res
   try {
-    res = await fetch(path, {
+    res = await fetch(resolveApiUrl(getApiBaseUrl(), path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

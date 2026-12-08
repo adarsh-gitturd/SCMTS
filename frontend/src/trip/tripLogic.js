@@ -42,6 +42,7 @@ export function parseTripResponse(data, destStopId) {
         distance_m: r.distance_m,
         rank: r.rank,
       }
+      if (Number.isInteger(r.walk_distance_m) && r.walk_distance_m >= 0) item.walk_distance_m = r.walk_distance_m
       if (Number.isInteger(r.eta_low_min) && r.eta_low_min >= 0) item.eta_low_min = r.eta_low_min
       if (Number.isInteger(r.eta_high_min) && r.eta_high_min >= 0) item.eta_high_min = r.eta_high_min
       if (Number.isInteger(r.ride_minutes) && r.ride_minutes >= 0) item.ride_minutes = r.ride_minutes
@@ -88,4 +89,31 @@ export function originFallbackMessage(reason) {
 export function stopLabel(stopsById, id) {
   const s = stopsById.get(id)
   return s && typeof s.name === 'string' && s.name !== '' ? s.name : `Stop #${id}`
+}
+
+const QUICK_STOP_MATCHERS = [
+  { label: 'Main Gate', re: /main\s*gate/i },
+  { label: 'PRP', re: /\bprp\b|pearl\s*research/i },
+  { label: 'SJT', re: /\bsjt\b|silver\s*jubilee/i },
+  { label: 'Tech Tower', re: /\btt\b|technology\s*tower/i },
+  { label: 'SMV', re: /\bsmv\b|hexagon/i },
+  { label: "Men's Hostels", re: /\bmh\b|men'?s\s*hostel|\bq[\s-]*block|\bk[\s-]*block/i },
+  { label: "Ladies' Hostels", re: /ladies|lh\b/i },
+  { label: 'Library', re: /library/i },
+]
+
+// Returns up to `limit` popular campus stops [{ id, label, name }] for 1-tap mobile chips.
+export function quickCampusStops(stops, limit = 6) {
+  if (!Array.isArray(stops) || stops.length === 0) return []
+  const picked = []
+  const used = new Set()
+  for (const m of QUICK_STOP_MATCHERS) {
+    if (picked.length >= limit) break
+    const hit = stops.find((s) => s && !used.has(s.id) && m.re.test(String(s.name ?? '')))
+    if (hit) {
+      used.add(hit.id)
+      picked.push({ id: hit.id, label: m.label, name: hit.name })
+    }
+  }
+  return picked
 }

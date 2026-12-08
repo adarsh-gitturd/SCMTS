@@ -580,6 +580,7 @@ export default function CampusMap3D({
   walkFrom,
   walkTo,
   recenterSignal,
+  onSelectStop,
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -594,8 +595,8 @@ export default function CampusMap3D({
   })
   // Bus glide registry: bus_id -> { bus, marker, el, popup, curLng, curLat, startLng, startLat, targetLng, targetLat, heading, t0 }
   const busStatesRef = useRef(new Map())
-  const latestPropsRef = useRef({ topBusId, clockSkewMs })
-  latestPropsRef.current = { topBusId, clockSkewMs }
+  const latestPropsRef = useRef({ topBusId, clockSkewMs, onSelectStop })
+  latestPropsRef.current = { topBusId, clockSkewMs, onSelectStop }
 
   const dark = theme === 'dark'
 
@@ -727,10 +728,14 @@ export default function CampusMap3D({
     map.on('click', 'stops-dot', (e) => {
       const feat = e.features?.[0]
       if (!feat) return
+      const stopId = Number(feat.properties?.id)
       const name = feat.properties?.name || 'Shuttle Stop'
+      if (Number.isInteger(stopId) && latestPropsRef.current.onSelectStop) {
+        latestPropsRef.current.onSelectStop(stopId)
+      }
       new maplibregl.Popup({ closeButton: true, className: 'ml-popup' })
         .setLngLat(feat.geometry.coordinates)
-        .setHTML(`<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">VIT Shuttle Stop</div></div>`)
+        .setHTML(`<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">VIT Shuttle Stop · Selected</div></div>`)
         .addTo(map)
     })
 

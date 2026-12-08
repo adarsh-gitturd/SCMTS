@@ -79,6 +79,7 @@ func main() {
 	}
 
 	r := chi.NewRouter()
+	r.Use(handlers.CORS(origins))
 
 	// No request logger here: the URL carries a one-time ticket.
 	r.With(middleware.Recoverer).Get("/ws/buses", handlers.BusFeed(tickets, busHub, origins))

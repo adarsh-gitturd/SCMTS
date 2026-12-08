@@ -2,6 +2,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { homePathFor } from '../auth/homePath.js'
 import { useAuth } from '../auth/useAuth.js'
 import LiveMap from '../map/LiveMap.jsx'
+import MobileTabBar from '../mobile/MobileTabBar.jsx'
 
 export default function HomePage() {
   const { user, logout } = useAuth()
@@ -11,8 +12,8 @@ export default function HomePage() {
   if (home !== '/') return <Navigate to={home} replace />
 
   return (
-    <main className="app app--student">
-      <header className="app-header app-header--student">
+    <main className="app app--student app--with-tabs">
+      <header className="app-header app-header--student app-header--desktop-only">
         <div className="brand">
           <span className="brand__badge" aria-hidden="true">
             VIT
@@ -34,6 +35,7 @@ export default function HomePage() {
         </div>
       </header>
       <LiveMap />
+      {user.role === 'student' && <MobileTabBar userName={user.name} onLogout={logout} />}
     </main>
   )
 }

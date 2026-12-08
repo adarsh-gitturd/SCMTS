@@ -4,6 +4,7 @@ import {
   buildTripRequest,
   originFallbackMessage,
   parseTripResponse,
+  quickCampusStops,
   sortStopsByName,
   stopLabel,
   tripErrorMessage,
@@ -57,5 +58,18 @@ for (const reason of ['denied', 'timeout', 'unsupported', 'unavailable', undefin
 const byId = new Map([[3, { id: 3, name: 'Library' }]])
 assert.equal(stopLabel(byId, 3), 'Library')
 assert.equal(stopLabel(byId, 9), 'Stop #9')
+
+// walk_distance_m preserved + quickCampusStops
+const recWalk = { ...rec, walk_distance_m: 167 }
+assert.equal(parseTripResponse({ trip_id: 44, recommendations: [recWalk] }, 5).recommendations[0].walk_distance_m, 167)
+const quick = quickCampusStops([
+  { id: 1, name: 'Main Gate' },
+  { id: 8, name: 'Pearl Research Park (PRP)' },
+  { id: 6, name: 'Silver Jubilee Tower (SJT)' },
+])
+assert.deepEqual(
+  quick.map((q) => q.label),
+  ['Main Gate', 'PRP', 'SJT'],
+)
 
 process.stdout.write('tripLogic: all checks passed\n')

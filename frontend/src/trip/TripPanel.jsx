@@ -1,24 +1,25 @@
 import { useMemo } from 'react'
-import { sortStopsByName } from './tripLogic.js'
+import { hapticTap } from '../mobile/nativeBridge.js'
+import { quickCampusStops, sortStopsByName } from './tripLogic.js'
 
 function buttonText(state) {
   switch (state.phase) {
     case 'locating':
-      return 'Finding your location...'
+      return 'Finding your location…'
     case 'submitting':
-      return 'Finding buses...'
+      return 'Finding fastest shuttle…'
     case 'success':
-      return `Trip #${state.result.trip_id} started`
+      return `Trip #${state.result.trip_id} active`
     default:
       return 'Find my bus'
   }
 }
 
-// Destination picker. The result is shown by AdvisorCard (a sibling).
-// destId, originId and the trip hook live in LiveMap so the map and the sibling panels can use them.
+// Destination picker with 1-tap VIT quick stop chips + GPS / manual boarding stop toggle.
 export default function TripPanel({ stops, destId, onDestinationChange, originId, onOriginChange, trip }) {
-  const { state, submit, reset, retryLocation } = trip
+  const { state, submit, reset, retryLocation, chooseManualOrigin } = trip
   const sorted = useMemo(() => sortStopsByName(stops), [stops])
+  const quickStops = useMemo(() => quickCampusStops(stops, 6), [stops])
   const byId = useMemo(() => new Map(stops.map((s) => [s.id, s])), [stops])
 
   const manual = state.originMode === 'manual'
@@ -30,6 +31,7 @@ export default function TripPanel({ stops, destId, onDestinationChange, originId
   function handleSubmit(e) {
     e.preventDefault()
     if (!canSubmit) return
+    hapticTap('medium')
     submit(destId, originStop)
   }
 
@@ -46,35 +48,70 @@ export default function TripPanel({ stops, destId, onDestinationChange, originId
 
   return (
     <form className="trip-panel" onSubmit={handleSubmit}>
-      <label>
+      <label htmlFor="trip-dest-select">
         Where to?
         <select
+          id="trip-dest-select"
           value={destId === null ? '' : String(destId)}
-          onChange={(e) => onDestinationChange(e.target.value === '' ? null : Number(e.target.value))}
+          onChange={(e) => {
+            hapticTap('light')
+            onDestinationChange(e.target.value === '' ? null : Number(e.target.value))
+          }}
         >
-          <option value="">Choose a stop</option>
+          <option value="">Choose destination stop</option>
           {options}
         </select>
       </label>
 
-      {manual && (
+      {quickStops.length > 0 && (
+        <div className="quick-stops" role="group" aria-label="Popular campus destinations">
+          {quickStops.map((q) => {
+            const active = destId === q.id
+            return (
+              <button
+                key={q.id}
+                type="button"
+                className={`quick-stop-chip${active ? ' quick-stop-chip--active' : ''}`}
+                aria-pressed={active}
+                onClick={() => {
+                  hapticTap('light')
+                  onDestinationChange(active ? null : q.id)
+                }}
+              >
+                {q.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {manual ? (
         <>
           {state.notice && <p className="trip-panel__notice">{state.notice}</p>}
-          <label>
-            I&apos;m at
-            <select value={originId === null ? '' : String(originId)} onChange={handleOriginChange}>
-              <option value="">Choose your stop</option>
+          <label htmlFor="trip-origin-select">
+            I&apos;m boarding near
+            <select id="trip-origin-select" value={originId === null ? '' : String(originId)} onChange={handleOriginChange}>
+              <option value="">Choose your current stop</option>
               {options}
             </select>
           </label>
           {sameStop && <p className="error">You are already at that stop. Choose a different destination.</p>}
           <button type="button" className="link-button" onClick={retryLocation} disabled={busy}>
-            Use my location instead
+            ◎ Use live phone GPS instead
           </button>
         </>
+      ) : (
+        <div className="trip-panel__origin-row">
+          <span className="trip-panel__gps-pill">◎ Using live GPS</span>
+          {chooseManualOrigin && (
+            <button type="button" className="link-button" onClick={chooseManualOrigin} disabled={busy}>
+              Pick stop manually
+            </button>
+          )}
+        </div>
       )}
 
-      <button type="submit" disabled={!canSubmit}>
+      <button type="submit" className="trip-panel__submit" disabled={!canSubmit}>
         {buttonText(state)}
       </button>
 

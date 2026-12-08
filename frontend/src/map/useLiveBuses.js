@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api/client.js'
+import { getApiBaseUrl, resolveWsTarget } from '../mobile/platform.js'
 import { applyUpdates, backoffDelay, parseBusMessage, wsUrl } from './liveBusLogic.js'
 
 const FLUSH_MS = 200 // batch WS frames into at most ~5 renders per second
@@ -70,7 +71,8 @@ export function useLiveBuses(token) {
         return
       }
 
-      const sock = new WebSocket(wsUrl(window.location.protocol, window.location.host, ticket))
+      const target = resolveWsTarget(getApiBaseUrl(), window.location.protocol, window.location.host)
+      const sock = new WebSocket(wsUrl(target.protocol, target.host, ticket))
       ws = sock
       sock.onopen = () => {
         attempt = 0

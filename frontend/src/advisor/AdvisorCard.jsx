@@ -1,8 +1,17 @@
 import { memo, useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { STATUS_INFO } from '../map/busIcons.js'
+import { hapticSuccess, hapticTap } from '../mobile/nativeBridge.js'
 import { stopLabel } from '../trip/tripLogic.js'
-import { cardView, clockHHMM, etaText, formatDistance, liveStatus, routeLabel } from './advisorLogic.js'
+import {
+  cardView,
+  clockHHMM,
+  etaText,
+  formatDistance,
+  liveStatus,
+  routeLabel,
+  walkSummaryText,
+} from './advisorLogic.js'
 
 const STALE_CHECK_MS = 5000
 
@@ -13,47 +22,65 @@ const CROWDING_LABEL = {
 }
 
 // Recommended bus + alternatives for the current trip result (state.result).
-// liveTop = the top bus from useLiveBuses (or undefined); it only changes when that
-// bus sends a new frame. The polite region holds only the result summary, so it is
-// announced once per result, not on every live update.
 function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 0, onReset, onShowBus }) {
   const view = cardView(tripState)
   const result = tripState.result
   const top = view === 'result' ? result.recommendations[0] : null
   const others = view === 'result' ? result.recommendations.slice(1) : []
 
+  if (view === 'none') return null
+
+  const heroEta =
+    top && Number.isInteger(top.eta_low_min) && Number.isInteger(top.eta_high_min) && top.eta_high_min > top.eta_low_min
+      ? `${top.eta_low_min}–${top.eta_high_min} min`
+      : top
+        ? etaText(top.eta_minutes)
+        : ''
+
   return (
-    <div className={view === 'none' ? undefined : 'advisor'}>
+    <div className="advisor">
       <div aria-live="polite">
         {view === 'empty' && (
-          <>
-            <h2>No bus is available right now</h2>
-            <p>Buses may be on a break or not on a route to your stop. Try again in a minute.</p>
-          </>
+          <div className="advisor__empty">
+            <h2>No shuttle available right now</h2>
+            <p>Shuttles on this corridor may be on break. Please check again in a minute.</p>
+          </div>
         )}
         {top && (
           <>
-            <h2>Recommended bus</h2>
-            <p className="advisor__top">
-              Bus {top.bus_id} · {routeLabel(routeNames, top.route_id)}
-            </p>
-            <p>Board at {stopLabel(stopsById, top.board_stop_id)}</p>
-            <p>
-              ETA{' '}
-              {Number.isInteger(top.eta_low_min) && Number.isInteger(top.eta_high_min) && top.eta_high_min > top.eta_low_min
-                ? `${top.eta_low_min}–${top.eta_high_min} min (90% AI)`
-                : `${etaText(top.eta_minutes)}${top.eta_source === 'ml' ? ' (AI)' : ''}`}
-              {Number.isInteger(top.ride_minutes) && top.ride_minutes > 0 ? ` · ~${top.ride_minutes} min ride` : ''},
-              bus {formatDistance(top.distance_m)} away{' '}
-              <span className="advisor__asof">(as of {clockHHMM(result.received_at)})</span>
-            </p>
-            {top.crowding && (
-              <p>
+            <div className="advisor__header">
+              <div>
+                <h2>Best shuttle match</h2>
+                <p className="advisor__top">
+                  Shuttle #{top.bus_id} · {routeLabel(routeNames, top.route_id)}
+                </p>
+              </div>
+              <div className="advisor__eta-badge">
+                <span className="advisor__eta-main">{heroEta}</span>
+                <span className="advisor__eta-sub">
+                  {top.eta_source === 'ml' ? '90% AI ETA' : 'Live ETA'}
+                </span>
+              </div>
+            </div>
+
+            <div className="advisor__pills">
+              <span className="advisor__pill advisor__pill--walk">
+                🚶 {walkSummaryText(top.walk_distance_m)}
+              </span>
+              {Number.isInteger(top.ride_minutes) && top.ride_minutes > 0 && (
+                <span className="advisor__pill">🚌 ~{top.ride_minutes} min ride</span>
+              )}
+              {top.crowding && (
                 <span className={`crowding-pill crowding-pill--${top.crowding}`}>
                   {CROWDING_LABEL[top.crowding]}
                 </span>
-              </p>
-            )}
+              )}
+            </div>
+
+            <p className="advisor__board-stop">
+              Board at <strong>{stopLabel(stopsById, top.board_stop_id)}</strong> · shuttle {formatDistance(top.distance_m)} away{' '}
+              <span className="advisor__asof">({clockHHMM(result.received_at)})</span>
+            </p>
           </>
         )}
       </div>
@@ -63,30 +90,48 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 
       {top && <TopLive bus={liveTop} busId={top.bus_id} clockSkewMs={clockSkewMs} onShowBus={onShowBus} />}
 
       {others.length > 0 && (
-        <>
-          <h3>Other options</h3>
+        <div className="advisor__others-wrap">
+          <h3>Alternative shuttles</h3>
           <ol className="advisor__others">
             {others.map((r) => (
               <li key={`${r.rank}-${r.bus_id}`} value={r.rank}>
-                Bus {r.bus_id} · {routeLabel(routeNames, r.route_id)} · board at {stopLabel(stopsById, r.board_stop_id)} ·
-                ETA {etaText(r.eta_minutes)} · {formatDistance(r.distance_m)}
+                <button
+                  type="button"
+                  className="advisor__alt-btn"
+                  onClick={() => {
+                    hapticTap('light')
+                    onShowBus(r.bus_id)
+                  }}
+                >
+                  <span className="advisor__alt-title">
+                    Shuttle #{r.bus_id} · {routeLabel(routeNames, r.route_id)}
+                  </span>
+                  <span className="advisor__alt-meta">
+                    Board {stopLabel(stopsById, r.board_stop_id)} ({walkSummaryText(r.walk_distance_m)}) · ETA {etaText(r.eta_minutes)} · {formatDistance(r.distance_m)}
+                  </span>
+                </button>
               </li>
             ))}
           </ol>
-        </>
+        </div>
       )}
 
-      {view !== 'none' && (
-        <button type="button" className="link-button" onClick={onReset}>
-          Start over
+      <div className="advisor__footer">
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            hapticTap('light')
+            onReset()
+          }}
+        >
+          Clear &amp; start over
         </button>
-      )}
+      </div>
     </div>
   )
 }
 
-// Current live status of the top bus. Ticks on its own so staleness shows even
-// when no frames arrive. Only a status change is put in a (separate) live region.
 function TopLive({ bus, busId, clockSkewMs = 0, onShowBus }) {
   const [now, setNow] = useState(() => Date.now())
 
@@ -98,18 +143,26 @@ function TopLive({ bus, busId, clockSkewMs = 0, onShowBus }) {
   const live = liveStatus(bus, now + clockSkewMs, STATUS_INFO)
 
   return (
-    <>
+    <div className="advisor__live-row">
       <p className={`advisor__live advisor__live--${live.kind}`}>
         <span aria-hidden="true">{live.glyph} </span>
-        Now: {live.text}
+        {live.text}
       </p>
       <p className="visually-hidden" aria-live="polite">
         {live.kind === 'changed' ? `Bus ${busId}: ${live.text}` : ''}
       </p>
-      <button type="button" className="link-button" onClick={() => onShowBus(busId)} disabled={!bus}>
-        Show bus {busId} on map
+      <button
+        type="button"
+        className="advisor__focus-btn"
+        onClick={() => {
+          hapticTap('light')
+          onShowBus(busId)
+        }}
+        disabled={!bus}
+      >
+        Track on map
       </button>
-    </>
+    </div>
   )
 }
 
@@ -122,9 +175,11 @@ function BoardButton({ tripId, busId }) {
     try {
       const data = await api.post(`/trip/${tripId}/board`, { bus_id: busId })
       const ts = data?.boarded_at ? Date.parse(data.boarded_at) : Date.now()
+      hapticSuccess()
       setState({ phase: 'done', time: Number.isFinite(ts) ? ts : Date.now(), error: null })
     } catch (err) {
       if (err?.status === 409) {
+        hapticSuccess()
         setState({ phase: 'done', time: Date.now(), error: null })
       } else if (err?.status !== 401) {
         setState({ phase: 'idle', time: null, error: 'Could not confirm boarding. Try again.' })
@@ -143,7 +198,7 @@ function BoardButton({ tripId, busId }) {
   return (
     <div className="advisor__board-wrap">
       <button type="button" className="btn-board" disabled={state.phase === 'sending'} onClick={confirm}>
-        {state.phase === 'sending' ? 'Confirming…' : `I Boarded Shuttle #${busId}`}
+        {state.phase === 'sending' ? 'Confirming…' : `✓ I Boarded Shuttle #${busId}`}
       </button>
       {state.error && <p className="error">{state.error}</p>}
     </div>

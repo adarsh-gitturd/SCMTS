@@ -12,13 +12,19 @@ export default function DriverPage() {
 
   return (
     <main className="app driver-page">
-      <header className="app-header">
-        <h1>
-          Hello, {user.name} ({user.role})
-        </h1>
+      <header className="app-header app-header--driver app-header--safe-top">
+        <div className="brand">
+          <span className="brand__badge brand__badge--driver" aria-hidden="true">
+            DRV
+          </span>
+          <div className="brand__text">
+            <h1>Driver Cockpit</h1>
+            <span className="brand__sub">{user.name} · VIT Shuttle Telemetry</span>
+          </div>
+        </div>
         <div className="app-header__actions">
-          <button type="button" onClick={logout}>
-            Logout
+          <button type="button" className="btn-driver-logout" onClick={logout}>
+            Sign Out
           </button>
         </div>
       </header>

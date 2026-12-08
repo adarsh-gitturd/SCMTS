@@ -86,3 +86,10 @@ One task = one fresh Claude session. Tick when done and committed.
 - [x] 7.2 Split Conformal Prediction 90% uncertainty intervals (`eta_low_min`/`eta_high_min` + Advisor UI)
 - [x] 7.3 Self-evaluating online Trust Gate with automatic fallback + `GET /api/admin/ai/status`
 - [x] 7.4 Intent-to-boarding conversion & pre-trip demand ablation (`backend/demand`)
+
+## Mobile App – Capacitor (Android + iOS) & Mobile-First Student / Driver UI
+- [x] M.1 Capacitor v8 setup (`frontend/capacitor.config.json`, `frontend/android/`, `frontend/ios/`, PWA `manifest.webmanifest`) with native permissions for fine/background location & Android Foreground Service
+- [x] M.2 Backend CORS & `capacitor://localhost` / `http://localhost` WebSocket origin support (`backend/handlers/cors.go`, `backend/handlers/ws.go`)
+- [x] M.3 Native platform & GPS/haptics bridge (`frontend/src/mobile/platform.js`, `nativeBridge.js`) with Background Geolocation Foreground Service for Driver shifts and persistent mobile auth storage
+- [x] M.4 Mobile-first Student UI: edge-to-edge 3D VIT map, draggable multi-snap `BottomSheet`, floating quick-action map FABs, 1-tap VIT destination chips, walk-time badges, and `MobileTabBar`
+- [x] M.5 Mobile-first Driver Cockpit: high-contrast shuttle banner, `GPS & Load` / `Stops & Map` tabs (preserving active GPS watch), and zero-typing `+/-` passenger stepper & load presets
