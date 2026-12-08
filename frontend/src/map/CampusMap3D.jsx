@@ -17,14 +17,17 @@ const EARTH_R = 6371000
 
 const VIT_LANDMARKS = [
   { name: 'Main Gate', lng: 79.155678, lat: 12.968355 },
+  { name: 'Main Building (MGR)', lng: 79.155886, lat: 12.969207 },
+  { name: 'G.D. Naidu (GDN)', lng: 79.15493, lat: 12.969972 },
   { name: 'Anna Auditorium', lng: 79.155674, lat: 12.969946 },
   { name: 'Central Library', lng: 79.156858, lat: 12.969328 },
-  { name: 'Technology Tower (TT)', lng: 79.160199, lat: 12.970874 },
-  { name: 'Silver Jubilee Tower (SJT)', lng: 79.163211, lat: 12.971476 },
+  { name: 'SMV (The Hexagon)', lng: 79.157735, lat: 12.969098 },
+  { name: 'Technology Tower (TT)', lng: 79.159516, lat: 12.970636 },
+  { name: 'Silver Jubilee Tower (SJT)', lng: 79.163853, lat: 12.971003 },
   { name: 'Pearl Research Park (PRP)', lng: 79.166278, lat: 12.971254 },
   { name: 'MGB', lng: 79.167931, lat: 12.972075 },
-  { name: "Men's Hostels", lng: 79.162216, lat: 12.973551 },
-  { name: "Ladies' Hostels", lng: 79.159508, lat: 12.968366 },
+  { name: 'Q & R Towers (MH)', lng: 79.16346, lat: 12.9736 },
+  { name: "Ladies' Hostels", lng: 79.1618, lat: 12.9710 },
   { name: 'Outdoor Stadium', lng: 79.160074, lat: 12.975971 },
 ]
 
@@ -135,53 +138,53 @@ function buildBuses3DGeoJSON(records, topBusId, clockSkewMs) {
   }
 }
 
-// Pure custom 3D VIT Vellore Campus World style (ZERO external raster tiles!).
-function buildCampusWorldStyle(dark, data) {
-  return {
-    version: 8,
-    sky: dark
-      ? {
-          'sky-color': '#070d1a',
-          'sky-horizon-blend': 0.45,
-          'horizon-color': '#1e293b',
-          'horizon-fog-blend': 0.5,
-          'fog-color': '#0f172a',
-          'fog-ground-blend': 0.35,
-        }
-      : {
-          'sky-color': '#7dd3fc',
-          'sky-horizon-blend': 0.45,
-          'horizon-color': '#e0f2fe',
-          'horizon-fog-blend': 0.55,
-          'fog-color': '#f1f5f9',
-          'fog-ground-blend': 0.3,
-        },
-    light: {
-      anchor: 'map',
-      color: dark ? '#c7d2fe' : '#fffbeb',
-      intensity: dark ? 0.5 : 0.55,
-      position: [1.35, 135, 38],
+// Pure custom 3D VIT Vellore Campus World style (supports 'light', 'satellite', and 'dark').
+function buildCampusWorldStyle(theme, data) {
+  const dark = theme === 'dark'
+  const sat = theme === 'satellite'
+
+  const sources = {
+    ground: { type: 'geojson', data: data.ground },
+    greenery: { type: 'geojson', data: data.greenery },
+    roads: { type: 'geojson', data: data.roads },
+    walkways: { type: 'geojson', data: data.walkways },
+    shuttleRoutes: { type: 'geojson', data: data.routes },
+    walkRoute: { type: 'geojson', data: data.walkRoute },
+    stops: { type: 'geojson', data: data.stops },
+    busHalos: { type: 'geojson', data: EMPTY_FC },
+    trees3d: { type: 'geojson', data: data.trees3d },
+    buildings: { type: 'geojson', data: data.buildings },
+    buildingDetails: { type: 'geojson', data: data.buildingDetails },
+    buses3d: { type: 'geojson', data: EMPTY_FC },
+  }
+
+  if (sat) {
+    sources.satellite = {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagery &copy; Esri',
+    }
+  }
+
+  const baseLayers = [
+    {
+      id: 'world-bg',
+      type: 'background',
+      paint: { 'background-color': dark ? '#090f1d' : sat ? '#1a241e' : '#e2e8dc' },
     },
-    sources: {
-      ground: { type: 'geojson', data: data.ground },
-      greenery: { type: 'geojson', data: data.greenery },
-      roads: { type: 'geojson', data: data.roads },
-      walkways: { type: 'geojson', data: data.walkways },
-      shuttleRoutes: { type: 'geojson', data: data.routes },
-      walkRoute: { type: 'geojson', data: data.walkRoute },
-      stops: { type: 'geojson', data: data.stops },
-      busHalos: { type: 'geojson', data: EMPTY_FC },
-      trees3d: { type: 'geojson', data: data.trees3d },
-      buildings: { type: 'geojson', data: data.buildings },
-      buses3d: { type: 'geojson', data: EMPTY_FC },
-    },
-    layers: [
-      // 1. World background & sculpted VIT Campus Ground Platter
-      {
-        id: 'world-bg',
-        type: 'background',
-        paint: { 'background-color': dark ? '#090f1d' : '#e2e8dc' },
-      },
+  ]
+
+  if (sat) {
+    baseLayers.push({
+      id: 'satellite-ground',
+      type: 'raster',
+      source: 'satellite',
+      paint: { 'raster-opacity': 0.94, 'raster-contrast': 0.08 },
+    })
+  } else {
+    baseLayers.push(
       {
         id: 'ground-fill',
         type: 'fill',
@@ -207,8 +210,39 @@ function buildCampusWorldStyle(dark, data) {
           'line-dasharray': [4, 3],
         },
       },
+    )
+  }
 
-      // 2. Campus lawns, gardens, Outdoor Stadium pitch, and water features
+  return {
+    version: 8,
+    sky: dark
+      ? {
+          'sky-color': '#070d1a',
+          'sky-horizon-blend': 0.45,
+          'horizon-color': '#1e293b',
+          'horizon-fog-blend': 0.5,
+          'fog-color': '#0f172a',
+          'fog-ground-blend': 0.35,
+        }
+      : {
+          'sky-color': '#7dd3fc',
+          'sky-horizon-blend': 0.45,
+          'horizon-color': '#e0f2fe',
+          'horizon-fog-blend': 0.55,
+          'fog-color': '#f1f5f9',
+          'fog-ground-blend': 0.3,
+        },
+    light: {
+      anchor: 'map',
+      color: dark ? '#c7d2fe' : '#fffbeb',
+      intensity: dark ? 0.52 : 0.58,
+      position: [1.35, 135, 38],
+    },
+    sources,
+    layers: [
+      ...baseLayers,
+
+      // 2. Campus lawns, gardens, Outdoor Stadium pitch, and VIT Lake
       {
         id: 'greenery-fill',
         type: 'fill',
@@ -223,7 +257,7 @@ function buildCampusWorldStyle(dark, data) {
             dark ? '#065f46' : '#86efac',
             dark ? '#064e3b' : '#bbf7d0',
           ],
-          'fill-opacity': dark ? 0.72 : 0.9,
+          'fill-opacity': sat ? 0.25 : dark ? 0.72 : 0.9,
         },
       },
       {
@@ -426,30 +460,82 @@ function buildCampusWorldStyle(dark, data) {
         },
       },
 
-      // 9. Architectural 3D VIT Buildings
+      // 9. Multi-Story Architectural 3D VIT Buildings (podiums, floor slabs, glass curtain walls, courtyards & domes!)
+      {
+        id: 'buildings-3d-details',
+        type: 'fill-extrusion',
+        source: 'buildingDetails',
+        layout: { visibility: 'visible' },
+        paint: {
+          'fill-extrusion-color': [
+            'match',
+            ['get', 'part'],
+            'podium',
+            dark ? '#1e293b' : '#475569',
+            'green_roof',
+            dark ? '#059669' : '#16a34a',
+            'penthouse',
+            dark ? '#334155' : '#64748b',
+            'dome_base',
+            dark ? '#cbd5e1' : '#ffffff',
+            'dome_cap',
+            '#d97706',
+            'slab',
+            [
+              'match',
+              ['get', 'facade'],
+              'glass_terraced',
+              dark ? '#94a3b8' : '#e2e8f0',
+              'glass_modern',
+              dark ? '#94a3b8' : '#f1f5f9',
+              'tower_modern',
+              dark ? '#a5b4fc' : '#e0e7ff',
+              'heritage_dome',
+              '#cbd5e1',
+              'hostel_highrise',
+              dark ? '#64748b' : '#fef3c7',
+              dark ? '#475569' : '#fff7ed',
+            ],
+            // 'story' (window / wall bands per floor!)
+            [
+              'match',
+              ['get', 'facade'],
+              'glass_terraced', // PRP: sleek corporate teal-blue glass curtain wall
+              dark ? '#0284c7' : '#0ea5e9',
+              'glass_modern', // SJT & MGB: deep sapphire architectural glazing
+              dark ? '#3730a3' : '#3b82f6',
+              'tower_modern', // TT: iconic indigo-titanium tower glazing
+              dark ? '#4338ca' : '#6366f1',
+              'courtyard_academic', // SMV Hexagon & GDN: warm ochre-sandstone academic stone
+              dark ? '#0f766e' : '#fcd34d',
+              'heritage_dome', // Dr. M.G.R. Main Building: crisp white heritage facade
+              dark ? '#cbd5e1' : '#ffffff',
+              'landmark_hall', // Anna Auditorium & Periyar Library
+              dark ? '#0369a1' : '#bae6fd',
+              'hostel_highrise', // Q, R, K, L, M, N, P, S, T High-Rise Hostels: warm terracotta
+              dark ? '#334155' : '#ea580c',
+              'hostel_midrise', // Mid-rise Men's & Ladies' Hostels: warm sandstone
+              dark ? '#334155' : '#fb923c',
+              dark ? '#1e293b' : '#f1f5f9',
+            ],
+          ],
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-opacity': 0.97,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      // Hit-target shell for rich whole-building click popups
       {
         id: 'buildings-3d',
         type: 'fill-extrusion',
         source: 'buildings',
         layout: { visibility: 'visible' },
         paint: {
-          'fill-extrusion-color': [
-            'match',
-            ['get', 'category'],
-            'academic',
-            dark ? '#4f46e5' : '#dbeafe',
-            'landmark',
-            dark ? '#0284c7' : '#fef3c7',
-            'hostel',
-            dark ? '#334155' : '#fed7aa',
-            'amenity',
-            dark ? '#475569' : '#e2e8f0',
-            dark ? '#1e293b' : '#f8fafc',
-          ],
+          'fill-extrusion-color': '#ffffff',
           'fill-extrusion-height': ['coalesce', ['get', 'height'], 12],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 0.96,
-          'fill-extrusion-vertical-gradient': true,
+          'fill-extrusion-opacity': 0.01,
         },
       },
 
@@ -500,6 +586,7 @@ export default function CampusMap3D({
   const campusDataRef = useRef({
     ground: EMPTY_FC,
     buildings: EMPTY_FC,
+    buildingDetails: EMPTY_FC,
     greenery: EMPTY_FC,
     trees3d: EMPTY_FC,
     roads: EMPTY_FC,
@@ -551,6 +638,7 @@ export default function CampusMap3D({
     const d = campusDataRef.current
     map.getSource('ground')?.setData(d.ground)
     map.getSource('buildings')?.setData(d.buildings)
+    map.getSource('buildingDetails')?.setData(d.buildingDetails)
     map.getSource('greenery')?.setData(d.greenery)
     map.getSource('trees3d')?.setData(d.trees3d)
     map.getSource('roads')?.setData(d.roads)
@@ -563,13 +651,14 @@ export default function CampusMap3D({
     Promise.all([
       fetchJson(`${CAMPUS_BASE}/ground.geojson`),
       fetchJson(`${CAMPUS_BASE}/buildings.geojson`),
+      fetchJson(`${CAMPUS_BASE}/building_details.geojson`),
       fetchJson(`${CAMPUS_BASE}/greenery.geojson`),
       fetchJson(`${CAMPUS_BASE}/trees3d.geojson`),
       fetchJson(`${CAMPUS_BASE}/roads.geojson`),
       fetchJson(`${CAMPUS_BASE}/walkways.geojson`),
-    ]).then(([ground, buildings, greenery, trees3d, roads, walkways]) => {
+    ]).then(([ground, buildings, buildingDetails, greenery, trees3d, roads, walkways]) => {
       if (cancelled) return
-      campusDataRef.current = { ground, buildings, greenery, trees3d, roads, walkways }
+      campusDataRef.current = { ground, buildings, buildingDetails, greenery, trees3d, roads, walkways }
       syncStaticSources(mapRef.current)
       updateWalkRoute(mapRef.current)
     })
@@ -579,13 +668,13 @@ export default function CampusMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 2. Initialize pure 3D MapLibre Campus World (no external tiles -> loads in 1 frame!).
+  // 2. Initialize pure 3D MapLibre Campus World.
   useEffect(() => {
     if (!containerRef.current) return undefined
     const d = campusDataRef.current
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: buildCampusWorldStyle(dark, {
+      style: buildCampusWorldStyle(theme, {
         ...d,
         routes: routesGeoJSON,
         stops: stopsGeoJSON,
@@ -607,6 +696,7 @@ export default function CampusMap3D({
       applyLayerVisibility(map, layers)
       updateWalkRoute(map)
     }
+    map.on('style.load', onReady)
     map.on('load', onReady)
 
     // Clickable 3D buildings, stops, and 3D buses
@@ -614,12 +704,22 @@ export default function CampusMap3D({
       const feat = e.features?.[0]
       if (!feat) return
       const name = feat.properties?.name || 'VIT Campus Building'
+      const official = feat.properties?.official_name
+      const levels = Number(feat.properties?.levels) || 0
       const height = feat.properties?.height
-      const cat = feat.properties?.category || 'campus'
+      const courtyards = Number(feat.properties?.courtyards) || 0
+      const subParts = []
+      if (levels > 0) subParts.push(`${levels} floors`)
+      if (height) subParts.push(`~${Math.round(height)}m`)
+      if (courtyards > 0) subParts.push(`${courtyards} courtyard${courtyards > 1 ? 's' : ''}`)
       new maplibregl.Popup({ closeButton: true, className: 'ml-popup' })
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div class="ml-popup__card"><strong>${escapeHtml(name)}</strong><div class="ml-popup__sub">${escapeHtml(cat)}${height ? ` · ~${Math.round(height)}m` : ''}</div></div>`,
+          `<div class="ml-popup__card">
+            <strong>${escapeHtml(name)}</strong>
+            ${official ? `<div class="ml-popup__sub">${escapeHtml(official)}</div>` : ''}
+            <div class="ml-popup__sub">${escapeHtml(subParts.join(' · ') || 'Campus structure')}</div>
+          </div>`,
         )
         .addTo(map)
     })
@@ -671,7 +771,7 @@ export default function CampusMap3D({
       mapRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dark])
+  }, [theme])
 
   // 3. Smooth 2D / 3D pitch toggle & Recenter.
   useEffect(() => {
@@ -694,6 +794,7 @@ export default function CampusMap3D({
     if (!map || !map.getLayer('buildings-3d')) return
     const vis = (on) => (on ? 'visible' : 'none')
     map.setLayoutProperty('buildings-3d', 'visibility', vis(l.buildings))
+    map.setLayoutProperty('buildings-3d-details', 'visibility', vis(l.buildings))
     map.setLayoutProperty('trees-3d', 'visibility', vis(l.buildings))
     map.setLayoutProperty('roads-curb', 'visibility', vis(l.roads))
     map.setLayoutProperty('roads-asphalt', 'visibility', vis(l.roads))

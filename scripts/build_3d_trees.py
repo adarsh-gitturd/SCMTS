@@ -68,13 +68,15 @@ def main():
     roads = json.loads((cdir / "roads.geojson").read_text())
     greenery = json.loads((cdir / "greenery.geojson").read_text())
 
-    # Precompute building bboxes + polygons so trees never spawn inside a building!
+    # Precompute building bboxes + polygons (including inner courtyard holes!)
     b_polys = []
     for bf in buildings["features"]:
-        ring = bf["geometry"]["coordinates"][0]
+        coords = bf["geometry"]["coordinates"]
+        ring = coords[0]
+        holes = coords[1:]
         xs = [c[0] for c in ring]
         ys = [c[1] for c in ring]
-        b_polys.append((min(xs) - 0.00006, max(xs) + 0.00006, min(ys) - 0.00006, max(ys) + 0.00006, ring))
+        b_polys.append((min(xs) - 0.00006, max(xs) + 0.00006, min(ys) - 0.00006, max(ys) + 0.00006, ring, holes))
 
     # Precompute road segments so trees never spawn on top of asphalt!
     r_segs = []
@@ -88,9 +90,9 @@ def main():
     tree_centers = []
 
     def valid_tree_spot(lng: float, lat: float, min_road_m: float = 5.5) -> bool:
-        for minx, maxx, miny, maxy, ring in b_polys:
+        for minx, maxx, miny, maxy, ring, holes in b_polys:
             if minx <= lng <= maxx and miny <= lat <= maxy:
-                if pt_in_poly(lng, lat, ring):
+                if pt_in_poly(lng, lat, ring) and not any(pt_in_poly(lng, lat, h) for h in holes):
                     return False
         for minx, maxx, miny, maxy, ax, ay, bx, by in r_segs:
             if minx <= lng <= maxx and miny <= lat <= maxy:
@@ -103,7 +105,19 @@ def main():
                     return False
         return True
 
-    # 1. Trees inside VIT's real green parks & wooded gardens
+    # 1. Trees inside VIT's real green parks, wooded gardens, AND open building courtyards (like SMV Hexagon!)
+    for bf in buildings["features"]:
+        holes = bf["geometry"]["coordinates"][1:]
+        for hole in holes:
+            xs = [c[0] for c in hole]
+            ys = [c[1] for c in hole]
+            minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+            for _ in range(12):
+                x = rng.uniform(minx, maxx)
+                y = rng.uniform(miny, maxy)
+                if pt_in_poly(x, y, hole) and valid_tree_spot(x, y, 3.0):
+                    tree_centers.append((x, y))
+
     for gf in greenery["features"]:
         if gf["properties"].get("kind") != "green":
             continue

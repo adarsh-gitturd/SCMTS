@@ -121,9 +121,11 @@ export default function LiveMap() {
           <button
             type="button"
             className="layer-chip layer-chip--theme"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onClick={() =>
+              setTheme((t) => (t === 'light' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
+            }
           >
-            {theme === 'dark' ? '☀ Daylight' : '☾ Midnight'}
+            {theme === 'light' ? '🛰 Satellite' : theme === 'satellite' ? '☾ Midnight' : '☀ Daylight'}
           </button>
           <button
             type="button"
