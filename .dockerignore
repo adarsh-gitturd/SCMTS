@@ -1,0 +1,12 @@
+.git
+.github
+dont_read
+backend/.env
+backend/-p
+frontend/node_modules
+frontend/dist
+frontend/android
+frontend/ios
+*.log
+*.apk
+*.ipa

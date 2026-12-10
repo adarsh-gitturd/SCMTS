@@ -10,6 +10,8 @@ export default defineConfig({
     exclude: ['maplibre-gl'],
   },
   server: {
+    // Allow instant HTTPS tunnel hostnames (e.g. trycloudflare.com) for mobile testing.
+    allowedHosts: true,
     // Same origin for the browser, so the backend needs no CORS.
     proxy: {
       '/auth': 'http://localhost:8080',

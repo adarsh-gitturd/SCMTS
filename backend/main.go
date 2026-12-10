@@ -63,7 +63,7 @@ func main() {
 	go tickets.Run(ticketCtx, time.Minute)
 
 	// Live bus feed; the hub goroutine stops when hubCtx is cancelled.
-	busHub := hub.New(hub.LoadBuses(db), time.Second, 200)
+	busHub := hub.New(hub.LoadBuses(db), time.Second, cfg.HubMaxClients)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	defer stopHub()
 	go busHub.Run(hubCtx)
@@ -128,6 +128,11 @@ func main() {
 
 			api.With(auth.RequireRole("student", "admin")).Post("/ws-ticket", handlers.IssueWSTicket(tickets))
 		})
+
+		if cfg.StaticDir != "" {
+			log.Printf("spa: serving static frontend from %q", cfg.StaticDir)
+			r.Handle("/*", spaHandler(cfg.StaticDir))
+		}
 	})
 
 	srv := &http.Server{

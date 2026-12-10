@@ -24,6 +24,9 @@ func openDB(cfg Config) (*sql.DB, error) {
 	// reads and writes TIMESTAMP columns in UTC. '+00:00' instead of 'UTC'
 	// because named zones need MySQL's time zone tables loaded.
 	mc.Params = map[string]string{"time_zone": "'+00:00'"}
+	if cfg.DBTLS != "" {
+		mc.TLSConfig = cfg.DBTLS
+	}
 
 	db, err := sql.Open("mysql", mc.FormatDSN())
 	if err != nil {

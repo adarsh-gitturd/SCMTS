@@ -345,6 +345,9 @@ func openDB() (*sql.DB, error) {
 	mc.ParseTime = true
 	mc.Loc = time.UTC
 	mc.Params = map[string]string{"time_zone": "'+00:00'"}
+	if tlsCfg := os.Getenv("DB_TLS"); tlsCfg != "" {
+		mc.TLSConfig = tlsCfg
+	}
 	if mc.User == "" {
 		return nil, errors.New("DB_USER is required")
 	}

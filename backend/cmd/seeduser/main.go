@@ -104,6 +104,9 @@ func openDB() (*sql.DB, error) {
 	mc.Net = "tcp"
 	mc.Addr = net.JoinHostPort(getEnv("DB_HOST", "127.0.0.1"), getEnv("DB_PORT", "3306"))
 	mc.DBName = getEnv("DB_NAME", "scmts")
+	if tlsCfg := os.Getenv("DB_TLS"); tlsCfg != "" {
+		mc.TLSConfig = tlsCfg
+	}
 	if mc.User == "" {
 		return nil, errors.New("DB_USER is required")
 	}

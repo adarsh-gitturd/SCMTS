@@ -1,0 +1,74 @@
+# Production all-in-one stack for Azure VM / DigitalOcean / AWS EC2 / GCP VM.
+# Runs MySQL 8.0 + SCMTS (Go API + React 3D App + optional GPS sim) + Caddy Auto-HTTPS.
+#
+# Usage:
+#   cp deploy/.env.prod.example .env.prod   # fill in DOMAIN, passwords, JWT_SECRET
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-scmts}
+      MYSQL_USER: ${DB_USER:-scmts}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/migrations/002_route_path.sql:/docker-entrypoint-initdb.d/02-route-path.sql:ro
+      - ./db/migrations/003_phase6_telemetry.sql:/docker-entrypoint-initdb.d/03-phase6.sql:ro
+      - ./db/seed_vit.sql:/docker-entrypoint-initdb.d/04-seed-vit.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  scmts:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-scmts}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-scmts}
+      PORT: "8080"
+      STATIC_DIR: /app/public
+      CAMPUS_TZ: ${CAMPUS_TZ:-Asia/Kolkata}
+      JWT_SECRET: ${JWT_SECRET}
+      ALLOWED_ORIGINS: https://${DOMAIN},capacitor://localhost,http://localhost,https://localhost
+      HUB_MAX_CLIENTS: ${HUB_MAX_CLIENTS:-5000}
+      ETA_MODEL_PATH: ${ETA_MODEL_PATH:-/app/data/eta_model.json}
+      RUN_GPSSIM: ${RUN_GPSSIM:-true}
+    volumes:
+      - scmts_data:/app/data
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - scmts
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  mysql_data:
+  scmts_data:
+  caddy_data:
+  caddy_config:
