@@ -30,6 +30,7 @@ const AdminRoutesPage = lazyPage(() => import('./admin/AdminRoutesPage.jsx'))
 const AdminBusesPage = lazyPage(() => import('./admin/AdminBusesPage.jsx'))
 const AdminFleetPage = lazyPage(() => import('./admin/AdminFleetPage.jsx'))
 const AdminAnalyticsPage = lazyPage(() => import('./admin/AdminAnalyticsPage.jsx'))
+const AdminTwinPage = lazyPage(() => import('./admin/AdminTwinPage.jsx'))
 
 // Loading and error states keep the admin header + nav visible.
 // NOTE: `title` must match the title the page passes to its own AdminLayout,
@@ -154,6 +155,18 @@ export default function App() {
             <RequireAdmin>
               <AdminPage key="/admin/analytics" title="Analytics">
                 <AdminAnalyticsPage />
+              </AdminPage>
+            </RequireAdmin>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/twin"
+        element={
+          <RequireAuth>
+            <RequireAdmin>
+              <AdminPage key="/admin/twin" title="Digital Twin">
+                <AdminTwinPage />
               </AdminPage>
             </RequireAdmin>
           </RequireAuth>

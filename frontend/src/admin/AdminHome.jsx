@@ -6,6 +6,12 @@ export default function AdminHome() {
     <AdminLayout title="Admin">
       <ul className="admin-home">
         <li>
+          <Link to="/admin/twin" className="admin-home__link">
+            <span className="admin-home__title">Digital Twin</span>
+            <span className="admin-home__text">3D campus twin, What-If scenario simulator, AI Trust Gate &amp; demand hotspots</span>
+          </Link>
+        </li>
+        <li>
           <Link to="/admin/stops" className="admin-home__link">
             <span className="admin-home__title">Stops</span>
             <span className="admin-home__text">Add, edit and delete bus stops</span>

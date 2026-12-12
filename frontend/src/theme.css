@@ -1021,3 +1021,346 @@ button:active:not(:disabled) {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Phase 8: Admin Digital Twin Workbench (/admin/twin)
+   ========================================================================== */
+.twin-workbench {
+  display: grid;
+  grid-template-columns: 1fr;
+  height: 100%;
+  min-height: 0;
+  background: var(--ui-bg-canvas);
+}
+
+@media (min-width: 960px) {
+  .twin-workbench {
+    grid-template-columns: minmax(0, 1.55fr) 410px;
+  }
+}
+
+.twin-map-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  border-right: 1px solid var(--ui-border-subtle);
+}
+
+.twin-map-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--ui-bg-elevated);
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.twin-map-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.twin-map-stage {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+}
+
+.twin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  overflow-y: auto;
+}
+
+.twin-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ui-bg-canvas);
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.twin-tab {
+  min-block-size: 40px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.twin-tab--active {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.twin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.twin-section h3 {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-text-muted);
+}
+
+.twin-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.twin-preset {
+  min-block-size: 34px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-strong);
+  color: var(--ui-text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.twin-preset:hover {
+  border-color: var(--ui-accent-solid);
+  background: var(--ui-accent-soft);
+}
+
+.twin-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 8px;
+}
+
+.twin-kpi {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.twin-kpi__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ui-text-muted);
+  text-transform: uppercase;
+}
+
+.twin-kpi__val {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.twin-kpi__sub {
+  font-size: 0.74rem;
+  color: var(--ui-text-secondary);
+}
+
+.twin-delta {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ui-text-secondary);
+}
+
+.twin-delta--better {
+  color: #059669;
+}
+
+.twin-delta--worse {
+  color: #dc2626;
+}
+
+.twin-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.twin-bus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.twin-bus-chip {
+  min-block-size: 34px;
+  min-inline-size: 42px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--ui-success-soft);
+  border: 1px solid var(--ui-success-border);
+  color: var(--ui-success-text);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.twin-bus-chip--down {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+  text-decoration: line-through;
+}
+
+.twin-delay-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.twin-delay-row select {
+  flex: 1;
+  min-width: 0;
+  min-block-size: 38px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+}
+
+.twin-delay-row input {
+  width: 64px;
+  min-block-size: 38px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+}
+
+.twin-route-list,
+.twin-demand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.twin-route-row {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.twin-route-row__top,
+.twin-route-row__meta,
+.twin-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.twin-route-steppers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.twin-route-steppers button {
+  min-block-size: 28px;
+  min-inline-size: 28px;
+  padding: 0;
+  border-radius: 7px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-strong);
+  color: var(--ui-text-primary);
+  font-weight: 800;
+}
+
+.twin-risk {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.twin-risk--low {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.twin-risk--moderate {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.twin-risk--high,
+.twin-risk--unserved {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.twin-demand-item {
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 11px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.twin-demand-item--active {
+  border-color: var(--ui-accent-solid);
+  background: var(--ui-accent-soft);
+}
+
+.twin-demand-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.twin-demand-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ui-border-subtle);
+  overflow: hidden;
+}
+
+.twin-demand-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+}
+
+.twin-empty {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ui-text-secondary);
+}

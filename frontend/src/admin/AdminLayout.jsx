@@ -19,6 +19,7 @@ export default function AdminLayout({ title, children }) {
         </div>
       </header>
       <nav className="admin-nav" aria-label="Admin">
+        <NavLink to="/admin/twin">Digital Twin</NavLink>
         <NavLink to="/admin/stops">Stops</NavLink>
         <NavLink to="/admin/routes">Routes</NavLink>
         <NavLink to="/admin/buses">Buses</NavLink>

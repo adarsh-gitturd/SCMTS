@@ -125,6 +125,7 @@ func main() {
 			admin.Get("/admin/analytics/routes", handlers.AdminAnalyticsRoutes(db, cfg.CampusLoc))
 			admin.Get("/admin/analytics/demand", handlers.AdminAnalyticsDemand(db, cfg.CampusLoc))
 			admin.Get("/admin/ai/status", handlers.AdminAIStatus(etaModel, trustGate))
+			admin.Post("/admin/twin/simulate", handlers.AdminTwinSimulate(db))
 
 			api.With(auth.RequireRole("student", "admin")).Post("/ws-ticket", handlers.IssueWSTicket(tickets))
 		})

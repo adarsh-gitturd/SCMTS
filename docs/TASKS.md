@@ -93,3 +93,8 @@ One task = one fresh Claude session. Tick when done and committed.
 - [x] M.3 Native platform & GPS/haptics bridge (`frontend/src/mobile/platform.js`, `nativeBridge.js`) with Background Geolocation Foreground Service for Driver shifts and persistent mobile auth storage
 - [x] M.4 Mobile-first Student UI: edge-to-edge 3D VIT map, draggable multi-snap `BottomSheet`, floating quick-action map FABs, 1-tap VIT destination chips, walk-time badges, and `MobileTabBar`
 - [x] M.5 Mobile-first Driver Cockpit: high-contrast shuttle banner, `GPS & Load` / `Stops & Map` tabs (preserving active GPS watch), and zero-typing `+/-` passenger stepper & load presets
+
+## Phase 8 – Admin Digital Twin Workbench (`/admin/twin`)
+- [x] 8.1 Pure-Go What-If transit simulation engine (`backend/twin/simulate.go`, `simulate_test.go`)
+- [x] 8.2 `POST /api/admin/twin/simulate` endpoint with live fleet, road-snapped route lengths, and 30-day stop demand hotspots (`backend/handlers/admin_twin.go`)
+- [x] 8.3 Lazy-loaded `/admin/twin` 3D Campus Digital Twin Workbench (`AdminTwinPage.jsx`, `twinLogic.js`, `twinLogic.check.js`) with What-If simulator, live AI Trust Gate monitor, and demand hotspots
