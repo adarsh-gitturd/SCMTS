@@ -1,0 +1,584 @@
+/* ==========================================================================
+   SCMTS Aesthetic Design System & Theme Token Layer
+   --------------------------------------------------------------------------
+   Built on semantic CSS custom properties so future visual themes
+   (Greenery, Scenery, Grass, Space, Wooden, etc.) can swap look & feel
+   cleanly via [data-ui-theme="..."] without touching component structure.
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --ui-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --ui-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Core Palette — Default: "Coastal Cobalt & Frosted Glass" */
+  --ui-bg-canvas: #f1f5f9;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-subtle: #f8fafc;
+  --ui-surface-glass: rgba(255, 255, 255, 0.92);
+  --ui-surface-glass-strong: rgba(255, 255, 255, 0.96);
+
+  /* Dark Frosted HUD & Navigation Chrome */
+  --ui-hud-bg: rgba(15, 23, 42, 0.8);
+  --ui-hud-bg-solid: #0f172a;
+  --ui-hud-bg-elevated: rgba(15, 23, 42, 0.92);
+  --ui-hud-border: rgba(255, 255, 255, 0.16);
+  --ui-hud-text: #f8fafc;
+  --ui-hud-muted: #94a3b8;
+
+  /* Text & Hairlines */
+  --ui-text-primary: #0f172a;
+  --ui-text-secondary: #475569;
+  --ui-text-muted: #64748b;
+  --ui-border-subtle: rgba(226, 232, 240, 0.92);
+  --ui-border-strong: #cbd5e1;
+
+  /* Brand & Semantic Accents */
+  --ui-accent-from: #2563eb;
+  --ui-accent-to: #4f46e5;
+  --ui-accent-solid: #2563eb;
+  --ui-accent-soft: #eff6ff;
+  --ui-accent-border: #bfdbfe;
+  --ui-accent-glow: rgba(37, 99, 235, 0.28);
+
+  --ui-success-from: #059669;
+  --ui-success-to: #0d9488;
+  --ui-success-soft: #ecfdf5;
+  --ui-success-border: #a7f3d0;
+  --ui-success-text: #065f46;
+
+  --ui-warn-soft: #fffbeb;
+  --ui-warn-border: #fde68a;
+  --ui-warn-text: #92400e;
+
+  --ui-danger-from: #e11d48;
+  --ui-danger-to: #be123c;
+
+  /* Login & Hero Backdrop */
+  --ui-login-bg:
+    radial-gradient(900px circle at 15% 10%, rgba(56, 189, 248, 0.24), transparent 55%),
+    radial-gradient(700px circle at 88% 18%, rgba(99, 102, 241, 0.28), transparent 55%),
+    radial-gradient(800px circle at 50% 95%, rgba(16, 185, 129, 0.14), transparent 55%),
+    linear-gradient(160deg, #0b1120 0%, #0f172a 52%, #020617 100%);
+
+  /* Radii & Shadows */
+  --ui-radius-sheet: 26px;
+  --ui-radius-card: 18px;
+  --ui-radius-control: 13px;
+  --ui-radius-pill: 999px;
+
+  --ui-shadow-hud: 0 10px 28px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --ui-shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --ui-shadow-sheet: 0 -14px 40px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --ui-shadow-cta: 0 8px 22px rgba(37, 99, 235, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --ui-shadow-cta-success: 0 8px 20px rgba(5, 150, 105, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+/* --------------------------------------------------------------------------
+   Global Typography, Rendering & Tactile Micro-Interactions
+   -------------------------------------------------------------------------- */
+body {
+  font-family: var(--ui-font-body);
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+.advisor__eta-main,
+.bottom-sheet__summary-title,
+.driver-banner__plate {
+  font-family: var(--ui-font-display);
+  letter-spacing: -0.02em;
+}
+
+.advisor__eta-main,
+.mobile-hud-count,
+.fleet-pill,
+.passengers__count-input,
+.shift__sent {
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.15s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Animated Live Telemetry Beacon
+   -------------------------------------------------------------------------- */
+@keyframes scmts-beacon {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.conn--live .conn__dot,
+.shift__badge--sharing .shift__dot {
+  background: #10b981;
+  animation: scmts-beacon 2s ease-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   Atmospheric Sign-In Screen
+   -------------------------------------------------------------------------- */
+.login-screen {
+  background: var(--ui-login-bg);
+}
+
+.login-hero__badge {
+  padding: 5px 14px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.login-hero h1 {
+  font-size: clamp(1.85rem, 1.4rem + 1.8vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-card {
+  background: var(--ui-surface-glass-strong);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 24px;
+  padding: 26px 22px;
+  box-shadow: 0 28px 60px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.login-card input {
+  border-radius: var(--ui-radius-control);
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+}
+
+.login-card input:focus {
+  border-color: var(--ui-accent-solid);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+}
+
+.login-submit {
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  box-shadow: var(--ui-shadow-cta);
+  letter-spacing: 0.01em;
+}
+
+/* --------------------------------------------------------------------------
+   Desktop Top Header & Map Bar Polish
+   -------------------------------------------------------------------------- */
+.app-header--student {
+  background: var(--ui-hud-bg-solid);
+  color: var(--ui-hud-text);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 10px 18px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.brand__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  color: #ffffff;
+  font-family: var(--ui-font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 12px var(--ui-accent-glow);
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand__text h1 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.brand__sub {
+  font-size: 0.78rem;
+  color: var(--ui-hud-muted);
+}
+
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: var(--ui-radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.nav-pill:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+  border-radius: var(--ui-radius-pill);
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   Frosted Glass Student Panel & Mobile Draggable Bottom Sheet
+   -------------------------------------------------------------------------- */
+.app--student .side-panel {
+  background: var(--ui-surface-glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+@media (min-width: 768px) {
+  .app--student .side-panel {
+    top: 16px;
+    right: 16px;
+    width: 360px;
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.06);
+    padding: 18px;
+  }
+}
+
+/* Quick Destination Stop Chips */
+.quick-stop-chip {
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.quick-stop-chip:hover {
+  border-color: var(--ui-accent-border);
+  background: var(--ui-accent-soft);
+}
+
+.quick-stop-chip--active {
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 12px var(--ui-accent-glow);
+}
+
+.app--student .trip-panel select {
+  border-radius: var(--ui-radius-control);
+  border: 1.5px solid var(--ui-border-subtle);
+  background: var(--ui-bg-elevated);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.app--student .trip-panel__submit {
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  box-shadow: var(--ui-shadow-cta);
+  letter-spacing: 0.01em;
+}
+
+/* Hero Advisor Recommendation Card */
+.app--student .advisor {
+  background:
+    radial-gradient(320px circle at 100% 0%, rgba(59, 130, 246, 0.14), transparent 60%),
+    linear-gradient(160deg, #f8fbff 0%, #eef5ff 100%);
+  border: 1px solid var(--ui-accent-border);
+  border-radius: var(--ui-radius-card);
+  padding: 15px;
+  box-shadow: var(--ui-shadow-card);
+}
+
+.advisor__eta-badge {
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.advisor__eta-main {
+  font-size: 1.08rem;
+}
+
+.advisor__pill {
+  padding: 4px 10px;
+  border-radius: var(--ui-radius-pill);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.app--student .btn-board {
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
+  box-shadow: var(--ui-shadow-cta-success);
+  letter-spacing: 0.01em;
+}
+
+.advisor__focus-btn {
+  background: #ffffff;
+  border: 1px solid var(--ui-accent-border);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.1);
+}
+
+.advisor__alt-btn {
+  border-radius: 13px;
+  padding: 10px 12px;
+  border: 1px solid rgba(191, 219, 254, 0.7);
+  border-left: 3.5px solid var(--ui-accent-solid);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.advisor__alt-btn:hover {
+  border-color: var(--ui-accent-solid);
+  background: #f8fbff;
+}
+
+/* Nearby Buses Card List */
+.app--student .side-panel .nearby__item {
+  border-radius: 13px;
+  padding: 10px 12px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+/* --------------------------------------------------------------------------
+   Mobile Floating HUD, Map FABs, Sheet & Tab Bar Polish
+   -------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .mobile-hud-brand {
+    background: var(--ui-hud-bg);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid var(--ui-hud-border);
+    box-shadow: var(--ui-shadow-hud);
+    padding: 7px 14px 7px 8px;
+  }
+
+  .map-fab {
+    width: 46px;
+    height: 46px;
+    border-radius: 16px;
+    background: var(--ui-hud-bg);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid var(--ui-hud-border);
+    box-shadow: var(--ui-shadow-hud);
+  }
+
+  .map-fab--active {
+    background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+    border-color: rgba(147, 197, 253, 0.65);
+    box-shadow: 0 8px 20px var(--ui-accent-glow);
+  }
+
+  .mobile-layers-popover {
+    background: var(--ui-hud-bg-elevated);
+    backdrop-filter: blur(24px) saturate(185%);
+    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    border: 1px solid var(--ui-hud-border);
+    border-radius: 18px;
+    box-shadow: 0 18px 42px rgba(2, 6, 23, 0.5);
+  }
+
+  .app--student .side-panel.bottom-sheet {
+    border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+    background: var(--ui-surface-glass-strong);
+    backdrop-filter: blur(26px) saturate(185%);
+    -webkit-backdrop-filter: blur(26px) saturate(185%);
+    border-top: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: var(--ui-shadow-sheet);
+  }
+
+  .bottom-sheet__pill {
+    width: 42px;
+    height: 5px;
+    background: #cbd5e1;
+  }
+
+  .bottom-sheet__chevron {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-solid);
+  }
+
+  .mobile-tabs {
+    background: rgba(15, 23, 42, 0.94);
+    backdrop-filter: blur(24px) saturate(185%);
+    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 -6px 24px rgba(2, 6, 23, 0.22);
+  }
+
+  .mobile-tabs__item--active {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.32) 0%, rgba(79, 70, 229, 0.32) 100%);
+    box-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.25);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Trip History Cards & Tactile Rating Pills
+   -------------------------------------------------------------------------- */
+.trip-card {
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-card);
+  padding: 18px;
+  box-shadow: var(--ui-shadow-card);
+  gap: 8px;
+}
+
+.trip-dest {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+}
+
+.trip-card > button {
+  align-self: flex-start;
+  min-block-size: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  font-weight: 700;
+  font-size: 0.88rem;
+  box-shadow: 0 4px 12px var(--ui-accent-glow);
+}
+
+.rating-choices {
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 14px;
+  background: var(--ui-bg-subtle);
+  gap: 8px;
+  padding: 12px;
+}
+
+.rating-choice {
+  padding: 4px 12px;
+  border-radius: var(--ui-radius-pill);
+  border: 1.5px solid var(--ui-border-strong);
+  background: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rating-choice:has(input:checked) {
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 10px var(--ui-accent-glow);
+}
+
+.rating-form button[type='submit'] {
+  min-block-size: 46px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
+  font-weight: 700;
+  box-shadow: var(--ui-shadow-cta-success);
+}
+
+/* --------------------------------------------------------------------------
+   Driver Cockpit Luxury Polish
+   -------------------------------------------------------------------------- */
+.driver-banner {
+  background:
+    radial-gradient(280px circle at 95% 10%, rgba(16, 185, 129, 0.22), transparent 60%),
+    linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+}
+
+.driver-tabs {
+  background: #e2e8f0;
+  border-radius: 15px;
+  padding: 5px;
+}
+
+.driver-tab--active {
+  border-radius: 11px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+}
+
+.shift,
+.passengers {
+  border-radius: 20px;
+  padding: 18px;
+  border: 1px solid var(--ui-border-subtle);
+  box-shadow: var(--ui-shadow-card);
+}
+
+.shift__main--start {
+  background: linear-gradient(135deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
+  box-shadow: var(--ui-shadow-cta-success);
+}
+
+.shift__main--stop {
+  background: linear-gradient(135deg, var(--ui-danger-from) 0%, var(--ui-danger-to) 100%);
+}
+
+.stepper-btn {
+  background: var(--ui-bg-subtle);
+  border: 1.5px solid var(--ui-border-subtle);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.preset-chip--active {
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-color: transparent;
+  box-shadow: 0 4px 12px var(--ui-accent-glow);
+}
+
+.passengers__submit {
+  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  box-shadow: var(--ui-shadow-cta);
+}
+
+/* Respect OS reduced-motion accessibility setting */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
