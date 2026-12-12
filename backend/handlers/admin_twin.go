@@ -133,7 +133,7 @@ func loadStopDemand(ctx context.Context, db *sql.DB) ([]stopDemandPoint, error) 
 	rows, err := db.QueryContext(ctx, `
 		SELECT s.id, s.name, s.lat, s.lng, COUNT(t.id) AS trips_30d
 		FROM stops s
-		LEFT JOIN trips t ON (t.board_stop_id = s.id OR t.destination = s.name) AND t.started_at >= ?
+		LEFT JOIN trips t ON (t.board_stop_id = s.id OR t.dest_stop_id = s.id) AND t.started_at >= ?
 		GROUP BY s.id, s.name, s.lat, s.lng
 		ORDER BY trips_30d DESC, s.id ASC
 		LIMIT 50`, since)
