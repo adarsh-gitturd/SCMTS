@@ -3286,3 +3286,51 @@ h3 {
     justify-content: space-between;
   }
 }
+
+/* Live User GPS Blue-Dot Marker (zero transform transition on anchor!) */
+.user-loc-anchor {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: none !important;
+}
+
+.user-loc-pulse {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.28);
+  animation: user-loc-radar 2.2s ease-out infinite;
+}
+
+.user-loc-dot {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+}
+
+@keyframes user-loc-radar {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.map-fab--user {
+  background: rgba(37, 99, 235, 0.92);
+  border-color: #93c5fd;
+  color: #ffffff;
+}

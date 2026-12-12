@@ -14,6 +14,7 @@ import { useTripRequest } from '../trip/useTripRequest.js'
 import CampusMap3D from './CampusMap3D.jsx'
 import ConnectionStatus from './ConnectionStatus.jsx'
 import { useLiveBuses } from './useLiveBuses.js'
+import { useUserLocation } from './useUserLocation.js'
 
 function validStop(s) {
   return s && Number.isInteger(s.id) && Number.isFinite(s.lat) && Number.isFinite(s.lng)
@@ -60,11 +61,14 @@ export default function LiveMap() {
   const [theme, setTheme] = useState('light') // 'light' | 'satellite' | 'dark'
   const [is3D, setIs3D] = useState(true)
   const [recenterSignal, setRecenterSignal] = useState(0)
+  const [flyToUserSignal, setFlyToUserSignal] = useState(0)
   const [layers, setLayers] = useState({ buildings: true, roads: true, walkways: true })
   const [layersMenuOpen, setLayersMenuOpen] = useState(false)
   const [sheetSnap, setSheetSnap] = useState('half')
 
   const isStudent = user?.role === 'student'
+  // Continuous live GPS blue-dot tracker as the user walks around campus.
+  const { position: userLocation } = useUserLocation(true)
   // Load bus_id -> route_id mapping for all map viewers so clicking any bus highlights its route.
   const busRoutes = useBusRoutes(true)
   const highlightedRouteId = selectedBusId !== null ? (busRoutes.get(selectedBusId) ?? null) : null
@@ -210,6 +214,15 @@ export default function LiveMap() {
           <button type="button" className="layer-chip" onClick={() => setRecenterSignal((n) => n + 1)}>
             Recenter
           </button>
+          {userLocation && (
+            <button
+              type="button"
+              className="layer-chip layer-chip--accent"
+              onClick={() => setFlyToUserSignal((n) => n + 1)}
+            >
+              📍 My Location
+            </button>
+          )}
         </div>
         {conn.kind === 'forbidden' && <p className="error">You are not allowed to view live buses.</p>}
         {error && <p className="error">{error}</p>}
@@ -282,6 +295,19 @@ export default function LiveMap() {
             >
               ◎
             </button>
+            {userLocation && (
+              <button
+                type="button"
+                className="map-fab map-fab--user"
+                aria-label="Center map on my live location"
+                onClick={() => {
+                  hapticTap('light')
+                  setFlyToUserSignal((n) => n + 1)
+                }}
+              >
+                📍
+              </button>
+            )}
           </div>
 
           {layersMenuOpen && (
@@ -332,6 +358,8 @@ export default function LiveMap() {
             layers={layers}
             walkFrom={walkFrom}
             walkTo={walkTo}
+            userLocation={userLocation}
+            flyToUserSignal={flyToUserSignal}
             recenterSignal={recenterSignal}
             onSelectStop={handleSelectStopFromMap}
             onSelectBus={handleSelectBus}

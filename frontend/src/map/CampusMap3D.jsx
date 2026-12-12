@@ -655,6 +655,8 @@ export default function CampusMap3D({
   layers, // { buildings, roads, walkways }
   walkFrom,
   walkTo,
+  userLocation = null,
+  flyToUserSignal = 0,
   recenterSignal,
   onSelectStop,
   onSelectBus,
@@ -673,6 +675,9 @@ export default function CampusMap3D({
   })
   // Bus glide registry: bus_id -> { bus, marker, el, popup, curLng, curLat, startLng, startLat, targetLng, targetLat, heading, t0 }
   const busStatesRef = useRef(new Map())
+  const userMarkerRef = useRef(null)
+  const userLocRef = useRef(userLocation)
+  userLocRef.current = userLocation
   const latestPropsRef = useRef({ topBusId, clockSkewMs, onSelectStop, onSelectBus })
   latestPropsRef.current = { topBusId, clockSkewMs, onSelectStop, onSelectBus }
 
@@ -862,6 +867,10 @@ export default function CampusMap3D({
     for (const rec of busStates.values()) {
       rec.marker.addTo(map)
     }
+    // Re-attach live user location marker if we already have a GPS fix
+    if (userMarkerRef.current) {
+      userMarkerRef.current.addTo(map)
+    }
 
     // Recover gracefully when iOS standalone PWA / mobile Safari reclaims the WebGL context on app resume.
     const canvas = map.getCanvas()
@@ -886,6 +895,7 @@ export default function CampusMap3D({
       window.removeEventListener('pageshow', onVisibility)
       for (const lm of landmarkMarkers) lm.remove()
       for (const rec of busStates.values()) rec.marker.remove()
+      if (userMarkerRef.current) userMarkerRef.current.remove()
       map.remove()
       mapRef.current = null
     }
@@ -1100,6 +1110,48 @@ export default function CampusMap3D({
     map.flyTo({ center: [rec.curLng, rec.curLat], zoom: Math.max(map.getZoom(), 17.2), duration: 750 })
     if (!rec.popup.isOpen()) rec.marker.togglePopup()
   }, [focus])
+
+  // 9. Live user GPS location marker (moves continuously as the user walks).
+  // Outer anchor has ZERO CSS transition so MapLibre zoom/pan never lags; pulse runs on inner span.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!userLocation) {
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove()
+        userMarkerRef.current = null
+      }
+      return
+    }
+    if (!userMarkerRef.current) {
+      const wrap = document.createElement('div')
+      wrap.className = 'user-loc-anchor'
+      wrap.setAttribute('role', 'img')
+      wrap.setAttribute('aria-label', 'Your current location')
+      const pulse = document.createElement('span')
+      pulse.className = 'user-loc-pulse'
+      const dot = document.createElement('span')
+      dot.className = 'user-loc-dot'
+      wrap.appendChild(pulse)
+      wrap.appendChild(dot)
+      userMarkerRef.current = new maplibregl.Marker({ element: wrap, anchor: 'center' }).setLngLat([
+        userLocation.lng,
+        userLocation.lat,
+      ])
+      if (map) userMarkerRef.current.addTo(map)
+    } else {
+      userMarkerRef.current.setLngLat([userLocation.lng, userLocation.lat])
+      if (map && !userMarkerRef.current._map) userMarkerRef.current.addTo(map)
+    }
+  }, [userLocation])
+
+  // 10. Fly camera to the user's live blue dot on demand.
+  useEffect(() => {
+    if (!flyToUserSignal) return
+    const map = mapRef.current
+    const loc = userLocRef.current
+    if (!map || !loc) return
+    map.flyTo({ center: [loc.lng, loc.lat], zoom: Math.max(map.getZoom(), 17.0), duration: 750 })
+  }, [flyToUserSignal])
 
   return <div ref={containerRef} className="map map--3d" aria-label="VIT Vellore 3D campus world" />
 }
