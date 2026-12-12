@@ -56,6 +56,7 @@ export default function LiveMap() {
   const [destId, setDestId] = useState(null)
   const [originId, setOriginId] = useState(null)
   const [focus, setFocus] = useState(null)
+  const [selectedBusId, setSelectedBusId] = useState(null)
   const [theme, setTheme] = useState('light') // 'light' | 'satellite' | 'dark'
   const [is3D, setIs3D] = useState(true)
   const [recenterSignal, setRecenterSignal] = useState(0)
@@ -64,7 +65,9 @@ export default function LiveMap() {
   const [sheetSnap, setSheetSnap] = useState('half')
 
   const isStudent = user?.role === 'student'
-  const busRoutes = useBusRoutes(isStudent)
+  // Load bus_id -> route_id mapping for all map viewers so clicking any bus highlights its route.
+  const busRoutes = useBusRoutes(true)
+  const highlightedRouteId = selectedBusId !== null ? (busRoutes.get(selectedBusId) ?? null) : null
   const topBusId = trip.state.phase === 'success' ? (trip.state.result.recommendations[0]?.bus_id ?? null) : null
 
   const stopsById = useMemo(() => new Map(stops.map((s) => [s.id, s])), [stops])
@@ -85,10 +88,21 @@ export default function LiveMap() {
     if (activeTripId !== null) setSheetSnap('half')
   }
 
-  // Focusing a shuttle collapses mobile sheet to 'peek' so the 3D shuttle is clearly visible
+  // Focusing a shuttle highlights its route and collapses mobile sheet to 'peek' so it is clearly visible.
   const showBus = useCallback((busId) => {
+    setSelectedBusId(busId)
     setFocus((f) => ({ busId, n: (f?.n ?? 0) + 1 }))
     setSheetSnap('peek')
+  }, [])
+
+  // Highlights the clicked bus's full route; when a popup closes, only clears if that bus was active.
+  const handleSelectBus = useCallback((busId, closedBusId = null) => {
+    if (busId !== null) {
+      hapticTap('light')
+      setSelectedBusId(busId)
+      return
+    }
+    setSelectedBusId((prev) => (closedBusId === null || prev === closedBusId ? null : prev))
   }, [])
 
   const changeDestination = useCallback(
@@ -306,7 +320,10 @@ export default function LiveMap() {
             routes={routes}
             stops={stops}
             buses={buses}
+            busRoutes={busRoutes}
+            routeNames={routeNames}
             selectedStopId={destId}
+            highlightedRouteId={highlightedRouteId}
             topBusId={topBusId}
             clockSkewMs={clockSkewMs}
             focus={focus}
@@ -317,7 +334,24 @@ export default function LiveMap() {
             walkTo={walkTo}
             recenterSignal={recenterSignal}
             onSelectStop={handleSelectStopFromMap}
+            onSelectBus={handleSelectBus}
           />
+
+          {selectedBusId !== null && highlightedRouteId !== null && (
+            <div className="route-focus-pill" role="status" aria-live="polite">
+              <span>
+                Shuttle #{selectedBusId} · {routeNames.get(highlightedRouteId) ?? `Route #${highlightedRouteId}`}
+              </span>
+              <button
+                type="button"
+                className="route-focus-pill__clear"
+                aria-label="Clear highlighted route"
+                onClick={() => setSelectedBusId(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
 
           {isStudent && stops.length > 0 && (
             <BottomSheet

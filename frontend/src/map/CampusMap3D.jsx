@@ -335,7 +335,9 @@ function buildCampusWorldStyle(theme, data) {
         },
       },
 
-      // 5. Color-coded Shuttle Route Ribbons on the Roads
+      // 5. Color-coded Shuttle Route Ribbons on the Roads.
+      // When a shuttle is clicked, its route gets a wide luminous halo + full opacity
+      // while non-selected routes dim so the bus's full path stands out clearly.
       {
         id: 'shuttle-routes-glow',
         type: 'line',
@@ -343,9 +345,33 @@ function buildCampusWorldStyle(theme, data) {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 5, 18, 22],
-          'line-blur': 4,
-          'line-opacity': dark ? 0.45 : 0.3,
+          'line-width': [
+            'case',
+            ['==', ['get', 'highlighted'], true],
+            ['interpolate', ['exponential', 2], ['zoom'], 14, 12, 18, 38],
+            ['interpolate', ['exponential', 2], ['zoom'], 14, 5, 18, 22],
+          ],
+          'line-blur': ['case', ['==', ['get', 'highlighted'], true], 6, 4],
+          'line-opacity': [
+            'case',
+            ['==', ['get', 'highlighted'], true],
+            0.72,
+            ['==', ['get', 'dimmed'], true],
+            0.06,
+            dark ? 0.45 : 0.3,
+          ],
+        },
+      },
+      {
+        id: 'shuttle-routes-highlight-casing',
+        type: 'line',
+        source: 'shuttleRoutes',
+        filter: ['==', ['get', 'highlighted'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 7, 18, 18],
+          'line-opacity': 0.95,
         },
       },
       {
@@ -355,8 +381,20 @@ function buildCampusWorldStyle(theme, data) {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 2.2, 18, 8],
-          'line-opacity': 0.9,
+          'line-width': [
+            'case',
+            ['==', ['get', 'highlighted'], true],
+            ['interpolate', ['exponential', 2], ['zoom'], 14, 4.5, 18, 12],
+            ['interpolate', ['exponential', 2], ['zoom'], 14, 2.2, 18, 8],
+          ],
+          'line-opacity': [
+            'case',
+            ['==', ['get', 'highlighted'], true],
+            1.0,
+            ['==', ['get', 'dimmed'], true],
+            0.16,
+            0.9,
+          ],
         },
       },
 
@@ -391,9 +429,23 @@ function buildCampusWorldStyle(theme, data) {
         type: 'circle',
         source: 'stops',
         paint: {
-          'circle-radius': ['case', ['==', ['get', 'selected'], true], 15, 9],
-          'circle-color': ['case', ['==', ['get', 'selected'], true], '#f97316', dark ? '#38bdf8' : '#2563eb'],
-          'circle-opacity': 0.28,
+          'circle-radius': [
+            'case',
+            ['==', ['get', 'selected'], true],
+            15,
+            ['==', ['get', 'onHighlightedRoute'], true],
+            13,
+            9,
+          ],
+          'circle-color': [
+            'case',
+            ['==', ['get', 'selected'], true],
+            '#f97316',
+            ['==', ['get', 'onHighlightedRoute'], true],
+            ['coalesce', ['get', 'routeColor'], '#2563eb'],
+            dark ? '#38bdf8' : '#2563eb',
+          ],
+          'circle-opacity': ['case', ['==', ['get', 'onHighlightedRoute'], true], 0.42, 0.28],
           'circle-pitch-alignment': 'map',
         },
       },
@@ -402,10 +454,24 @@ function buildCampusWorldStyle(theme, data) {
         type: 'circle',
         source: 'stops',
         paint: {
-          'circle-radius': ['case', ['==', ['get', 'selected'], true], 7.5, 5],
+          'circle-radius': [
+            'case',
+            ['==', ['get', 'selected'], true],
+            7.5,
+            ['==', ['get', 'onHighlightedRoute'], true],
+            6.5,
+            5,
+          ],
           'circle-color': ['case', ['==', ['get', 'selected'], true], '#fb923c', '#ffffff'],
-          'circle-stroke-width': 2.5,
-          'circle-stroke-color': ['case', ['==', ['get', 'selected'], true], '#ea580c', dark ? '#38bdf8' : '#1d4ed8'],
+          'circle-stroke-width': ['case', ['==', ['get', 'onHighlightedRoute'], true], 3, 2.5],
+          'circle-stroke-color': [
+            'case',
+            ['==', ['get', 'selected'], true],
+            '#ea580c',
+            ['==', ['get', 'onHighlightedRoute'], true],
+            ['coalesce', ['get', 'routeColor'], '#1d4ed8'],
+            dark ? '#38bdf8' : '#1d4ed8',
+          ],
           'circle-pitch-alignment': 'map',
         },
       },
@@ -570,7 +636,10 @@ export default function CampusMap3D({
   routes,
   stops,
   buses,
+  busRoutes,
+  routeNames,
   selectedStopId,
+  highlightedRouteId = null,
   topBusId,
   clockSkewMs,
   focus,
@@ -581,6 +650,7 @@ export default function CampusMap3D({
   walkTo,
   recenterSignal,
   onSelectStop,
+  onSelectBus,
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -595,8 +665,8 @@ export default function CampusMap3D({
   })
   // Bus glide registry: bus_id -> { bus, marker, el, popup, curLng, curLat, startLng, startLat, targetLng, targetLat, heading, t0 }
   const busStatesRef = useRef(new Map())
-  const latestPropsRef = useRef({ topBusId, clockSkewMs, onSelectStop })
-  latestPropsRef.current = { topBusId, clockSkewMs, onSelectStop }
+  const latestPropsRef = useRef({ topBusId, clockSkewMs, onSelectStop, onSelectBus })
+  latestPropsRef.current = { topBusId, clockSkewMs, onSelectStop, onSelectBus }
 
   const dark = theme === 'dark'
 
@@ -612,27 +682,41 @@ export default function CampusMap3D({
               .filter(Boolean)
               .map((s) => [s.lng, s.lat])
         if (pts.length < 2) return null
+        const highlighted = highlightedRouteId !== null && r.id === highlightedRouteId
+        const dimmed = highlightedRouteId !== null && r.id !== highlightedRouteId
         return {
           type: 'Feature',
-          properties: { id: r.id, name: r.name, color: routeColor(r.id, dark) },
+          properties: { id: r.id, name: r.name, color: routeColor(r.id, dark), highlighted, dimmed },
           geometry: { type: 'LineString', coordinates: pts },
         }
       })
       .filter(Boolean)
+      // Draw the highlighted route last so it renders on top of overlapping corridors.
+      .sort((a, b) => Number(a.properties.highlighted) - Number(b.properties.highlighted))
     return { type: 'FeatureCollection', features }
-  }, [routes, stops, dark])
+  }, [routes, stops, dark, highlightedRouteId])
 
-  const stopsGeoJSON = useMemo(
-    () => ({
+  const stopsGeoJSON = useMemo(() => {
+    const highlightedRoute =
+      highlightedRouteId !== null ? routes.find((r) => r.id === highlightedRouteId) : null
+    const highlightedStopIds = new Set((highlightedRoute?.stops ?? []).map((rs) => rs.stop_id))
+    const hColor = highlightedRoute ? routeColor(highlightedRoute.id, dark) : null
+
+    return {
       type: 'FeatureCollection',
       features: stops.map((s) => ({
         type: 'Feature',
-        properties: { id: s.id, name: s.name, selected: s.id === selectedStopId },
+        properties: {
+          id: s.id,
+          name: s.name,
+          selected: s.id === selectedStopId,
+          onHighlightedRoute: highlightedStopIds.has(s.id),
+          routeColor: hColor,
+        },
         geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
       })),
-    }),
-    [stops, selectedStopId],
-  )
+    }
+  }, [stops, routes, selectedStopId, highlightedRouteId, dark])
 
   const syncStaticSources = (map) => {
     if (!map) return
@@ -740,8 +824,11 @@ export default function CampusMap3D({
     })
 
     map.on('click', 'buses-3d', (e) => {
-      const busId = e.features?.[0]?.properties?.bus_id
-      const rec = busStatesRef.current.get(Number(busId))
+      const busId = Number(e.features?.[0]?.properties?.bus_id)
+      const rec = busStatesRef.current.get(busId)
+      if (Number.isInteger(busId)) {
+        latestPropsRef.current.onSelectBus?.(busId)
+      }
       if (rec && !rec.popup.isOpen()) rec.marker.togglePopup()
     })
 
@@ -870,9 +957,17 @@ export default function CampusMap3D({
         const badge = document.createElement('button')
         badge.type = 'button'
         badge.setAttribute('aria-label', `Shuttle ${bus.bus_id}`)
+        // Clicking the floating roof pill highlights the shuttle's full route on the map.
+        badge.addEventListener('click', () => {
+          latestPropsRef.current.onSelectBus?.(bus.bus_id)
+        })
         wrap.appendChild(badge)
 
         const popup = new maplibregl.Popup({ offset: 22, closeButton: true, className: 'ml-popup' })
+        // Closing the bus popup clears the route highlight if this bus was active.
+        popup.on('close', () => {
+          latestPropsRef.current.onSelectBus?.(null, bus.bus_id)
+        })
         const marker = new maplibregl.Marker({ element: wrap, anchor: 'bottom' })
           .setLngLat([bus.lng, bus.lat])
           .setPopup(popup)
@@ -909,12 +1004,15 @@ export default function CampusMap3D({
 
       rec.badge.className = `bus-roof-pill bus-roof-pill--${bus.status}${stale ? ' bus-roof-pill--stale' : ''}${isTop ? ' bus-roof-pill--top' : ''}`
       rec.badge.textContent = `B${bus.bus_id}`
+      const routeId = busRoutes?.get(bus.bus_id)
+      const routeName = routeId !== undefined ? routeNames?.get(routeId) : null
       rec.popup.setHTML(
         `<div class="bus-popup">
           <div class="bus-popup__head">
             <strong>Shuttle #${bus.bus_id}</strong>
             <span class="status-pill status-pill--${escapeHtml(bus.status)}">${escapeHtml(info.label)}</span>
           </div>
+          ${routeName ? `<div class="bus-popup__route">${escapeHtml(routeName)}</div>` : ''}
           ${stale ? '<div class="bus-popup__stale">Not reporting recently</div>' : ''}
           <div class="bus-popup__meta">
             <span>Speed: ${bus.speed === null ? 'n/a' : `${Math.round(bus.speed)} km/h`}</span>
@@ -930,7 +1028,7 @@ export default function CampusMap3D({
         busStatesRef.current.delete(id)
       }
     }
-  }, [buses, topBusId, clockSkewMs])
+  }, [buses, busRoutes, routeNames, topBusId, clockSkewMs])
 
   // 7. 60 fps WebGL 3D bus mesh + roof-tag glide loop.
   useEffect(() => {
