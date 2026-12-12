@@ -673,12 +673,14 @@ button:active:not(:disabled) {
     background: var(--ui-hud-bg-solid);
   }
 
-  /* Pin full-screen student app frame so iOS initial viewport never leaves a bottom gap */
+  /* Use 100lvh (full physical iPhone viewport) + flex-column layout so MobileTabBar
+     is always anchored to the true bottom without iOS position:fixed launch offsets. */
   .app--with-tabs {
-    position: fixed;
-    inset: 0;
+    position: relative;
     width: 100%;
-    height: 100%;
+    height: 100vh;
+    height: 100lvh;
+    min-height: -webkit-fill-available;
     overflow: hidden;
     background: var(--ui-bg-canvas);
   }
@@ -797,7 +799,8 @@ button:active:not(:disabled) {
   }
 
   .app--student .side-panel.bottom-sheet {
-    bottom: calc(58px + max(6px, min(18px, env(safe-area-inset-bottom, 0px))));
+    /* .map-area ends right above .mobile-tabs in flex flow, so bottom: 0 is always flush! */
+    bottom: 0;
     border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
     background: var(--ui-surface-glass-strong);
     border-top: 1px solid var(--ui-border-subtle);
@@ -822,9 +825,14 @@ button:active:not(:disabled) {
   }
 
   .mobile-tabs {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    flex-shrink: 0;
     min-height: 0;
     padding: 6px max(8px, env(safe-area-inset-right, 0px))
-      max(6px, min(18px, env(safe-area-inset-bottom, 0px)))
+      max(8px, env(safe-area-inset-bottom, 0px))
       max(8px, env(safe-area-inset-left, 0px));
     background-color: var(--ui-hud-bg-solid);
     background-image: var(--ui-hud-texture);
@@ -834,6 +842,10 @@ button:active:not(:disabled) {
   .mobile-tabs__item {
     min-block-size: 46px;
     color: var(--ui-hud-muted);
+  }
+
+  .history--mobile-padded {
+    padding-bottom: 20px;
   }
 
   .mobile-tabs__item--active {
