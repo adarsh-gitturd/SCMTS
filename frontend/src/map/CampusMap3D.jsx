@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -338,6 +338,7 @@ function buildCampusWorldStyle(theme, data) {
       // 5. Color-coded Shuttle Route Ribbons on the Roads.
       // When a shuttle is clicked, its route gets a wide luminous halo + full opacity
       // while non-selected routes dim so the bus's full path stands out clearly.
+      // NOTE: MapLibre requires ['zoom'] to be in a top-level interpolate expression.
       {
         id: 'shuttle-routes-glow',
         type: 'line',
@@ -346,10 +347,13 @@ function buildCampusWorldStyle(theme, data) {
         paint: {
           'line-color': ['get', 'color'],
           'line-width': [
-            'case',
-            ['==', ['get', 'highlighted'], true],
-            ['interpolate', ['exponential', 2], ['zoom'], 14, 12, 18, 38],
-            ['interpolate', ['exponential', 2], ['zoom'], 14, 5, 18, 22],
+            'interpolate',
+            ['exponential', 2],
+            ['zoom'],
+            14,
+            ['case', ['==', ['get', 'highlighted'], true], 12, 5],
+            18,
+            ['case', ['==', ['get', 'highlighted'], true], 38, 22],
           ],
           'line-blur': ['case', ['==', ['get', 'highlighted'], true], 6, 4],
           'line-opacity': [
@@ -382,10 +386,13 @@ function buildCampusWorldStyle(theme, data) {
         paint: {
           'line-color': ['get', 'color'],
           'line-width': [
-            'case',
-            ['==', ['get', 'highlighted'], true],
-            ['interpolate', ['exponential', 2], ['zoom'], 14, 4.5, 18, 12],
-            ['interpolate', ['exponential', 2], ['zoom'], 14, 2.2, 18, 8],
+            'interpolate',
+            ['exponential', 2],
+            ['zoom'],
+            14,
+            ['case', ['==', ['get', 'highlighted'], true], 4.5, 2.2],
+            18,
+            ['case', ['==', ['get', 'highlighted'], true], 12, 8],
           ],
           'line-opacity': [
             'case',
@@ -654,6 +661,7 @@ export default function CampusMap3D({
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
+  const [webglEpoch, setWebglEpoch] = useState(0) // bumped if iOS/mobile drops WebGL context on app resume
   const campusDataRef = useRef({
     ground: EMPTY_FC,
     buildings: EMPTY_FC,
@@ -855,15 +863,34 @@ export default function CampusMap3D({
       rec.marker.addTo(map)
     }
 
+    // Recover gracefully when iOS standalone PWA / mobile Safari reclaims the WebGL context on app resume.
+    const canvas = map.getCanvas()
+    const onContextLost = (ev) => {
+      ev.preventDefault()
+      setWebglEpoch((n) => n + 1)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        map.resize()
+        map.triggerRepaint()
+      }
+    }
+    canvas.addEventListener('webglcontextlost', onContextLost)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pageshow', onVisibility)
+
     mapRef.current = map
     return () => {
+      canvas.removeEventListener('webglcontextlost', onContextLost)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pageshow', onVisibility)
       for (const lm of landmarkMarkers) lm.remove()
       for (const rec of busStates.values()) rec.marker.remove()
       map.remove()
       mapRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme])
+  }, [theme, webglEpoch])
 
   // 3. Smooth 2D / 3D pitch toggle & Recenter.
   useEffect(() => {
