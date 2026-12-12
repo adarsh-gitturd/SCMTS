@@ -1,83 +1,303 @@
 /* ==========================================================================
-   SCMTS Aesthetic Design System & Theme Token Layer
+   SCMTS Design System & Handcrafted Multi-Theme Layer
    --------------------------------------------------------------------------
-   Built on semantic CSS custom properties so future visual themes
-   (Greenery, Scenery, Grass, Space, Wooden, etc.) can swap look & feel
-   cleanly via [data-ui-theme="..."] without touching component structure.
+   Six restrained, studio-crafted themes driven by semantic CSS tokens:
+     - coastal  (Classic — crisp ivory paper, deep ink slate, royal cobalt)
+     - greenery (Botanical — sage linen, forest pine HUD, moss emerald)
+     - scenery  (Misty Hills — warm stone, mountain slate, muted terracotta)
+     - grass    (Meadow — pale clover, deep turf HUD, natural leaf green)
+     - space    (Observatory — obsidian night, matte carbon cards, lunar steel)
+     - wooden   (Teak & Paper — kraft sand, espresso walnut HUD, warm cedar)
    ========================================================================== */
 
-:root {
-  /* Typography */
+:root,
+:root[data-ui-theme='coastal'] {
   --ui-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --ui-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 
-  /* Core Palette — Default: "Coastal Cobalt & Frosted Glass" */
-  --ui-bg-canvas: #f1f5f9;
+  --ui-bg-canvas: #f3f4f6;
   --ui-bg-elevated: #ffffff;
   --ui-bg-subtle: #f8fafc;
-  --ui-surface-glass: rgba(255, 255, 255, 0.92);
-  --ui-surface-glass-strong: rgba(255, 255, 255, 0.96);
+  --ui-surface-glass: rgba(255, 255, 255, 0.94);
+  --ui-surface-glass-strong: rgba(255, 255, 255, 0.97);
 
-  /* Dark Frosted HUD & Navigation Chrome */
-  --ui-hud-bg: rgba(15, 23, 42, 0.8);
-  --ui-hud-bg-solid: #0f172a;
-  --ui-hud-bg-elevated: rgba(15, 23, 42, 0.92);
-  --ui-hud-border: rgba(255, 255, 255, 0.16);
-  --ui-hud-text: #f8fafc;
-  --ui-hud-muted: #94a3b8;
+  --ui-hud-bg: rgba(17, 24, 39, 0.88);
+  --ui-hud-bg-solid: #111827;
+  --ui-hud-bg-elevated: rgba(17, 24, 39, 0.95);
+  --ui-hud-border: rgba(255, 255, 255, 0.14);
+  --ui-hud-text: #f9fafb;
+  --ui-hud-muted: #9ca3af;
+  --ui-hud-texture: none;
 
-  /* Text & Hairlines */
-  --ui-text-primary: #0f172a;
-  --ui-text-secondary: #475569;
-  --ui-text-muted: #64748b;
-  --ui-border-subtle: rgba(226, 232, 240, 0.92);
-  --ui-border-strong: #cbd5e1;
+  --ui-text-primary: #111827;
+  --ui-text-secondary: #4b5563;
+  --ui-text-muted: #6b7280;
+  --ui-border-subtle: #e5e7eb;
+  --ui-border-strong: #d1d5db;
 
-  /* Brand & Semantic Accents */
-  --ui-accent-from: #2563eb;
-  --ui-accent-to: #4f46e5;
-  --ui-accent-solid: #2563eb;
+  --ui-accent-from: #1d4ed8;
+  --ui-accent-to: #1e40af;
+  --ui-accent-solid: #1d4ed8;
   --ui-accent-soft: #eff6ff;
   --ui-accent-border: #bfdbfe;
-  --ui-accent-glow: rgba(37, 99, 235, 0.28);
+  --ui-accent-glow: rgba(29, 78, 216, 0.2);
 
-  --ui-success-from: #059669;
-  --ui-success-to: #0d9488;
+  --ui-advisor-bg: #f8fbff;
+  --ui-eta-bg: #111827;
+  --ui-eta-text: #ffffff;
+
+  --ui-success-from: #047857;
+  --ui-success-to: #065f46;
   --ui-success-soft: #ecfdf5;
   --ui-success-border: #a7f3d0;
   --ui-success-text: #065f46;
 
-  --ui-warn-soft: #fffbeb;
-  --ui-warn-border: #fde68a;
-  --ui-warn-text: #92400e;
+  --ui-danger-from: #be123c;
+  --ui-danger-to: #9f1239;
 
-  --ui-danger-from: #e11d48;
-  --ui-danger-to: #be123c;
+  --ui-alert-bg: #fef9c3;
+  --ui-alert-border: #fde047;
+  --ui-alert-text: #713f12;
 
-  /* Login & Hero Backdrop */
-  --ui-login-bg:
-    radial-gradient(900px circle at 15% 10%, rgba(56, 189, 248, 0.24), transparent 55%),
-    radial-gradient(700px circle at 88% 18%, rgba(99, 102, 241, 0.28), transparent 55%),
-    radial-gradient(800px circle at 50% 95%, rgba(16, 185, 129, 0.14), transparent 55%),
-    linear-gradient(160deg, #0b1120 0%, #0f172a 52%, #020617 100%);
+  --ui-login-bg: linear-gradient(165deg, #111827 0%, #1f2937 55%, #0f172a 100%);
 
-  /* Radii & Shadows */
-  --ui-radius-sheet: 26px;
-  --ui-radius-card: 18px;
-  --ui-radius-control: 13px;
+  --ui-radius-sheet: 24px;
+  --ui-radius-card: 16px;
+  --ui-radius-control: 12px;
   --ui-radius-pill: 999px;
 
-  --ui-shadow-hud: 0 10px 28px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --ui-shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
-  --ui-shadow-sheet: 0 -14px 40px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --ui-shadow-cta: 0 8px 22px rgba(37, 99, 235, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  --ui-shadow-cta-success: 0 8px 20px rgba(5, 150, 105, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --ui-shadow-hud: 0 8px 22px rgba(0, 0, 0, 0.22);
+  --ui-shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
+  --ui-shadow-sheet: 0 -10px 30px rgba(15, 23, 42, 0.16);
+  --ui-shadow-cta: 0 4px 12px var(--ui-accent-glow);
+  --ui-shadow-cta-success: 0 4px 12px rgba(4, 120, 87, 0.24);
+}
+
+/* 2. Greenery — Botanical Canopy */
+:root[data-ui-theme='greenery'] {
+  --ui-bg-canvas: #eef3ec;
+  --ui-bg-elevated: #fbfcf9;
+  --ui-bg-subtle: #f3f7f1;
+  --ui-surface-glass: rgba(251, 252, 249, 0.94);
+  --ui-surface-glass-strong: rgba(251, 252, 249, 0.98);
+
+  --ui-hud-bg: rgba(20, 40, 29, 0.9);
+  --ui-hud-bg-solid: #14281d;
+  --ui-hud-bg-elevated: rgba(20, 40, 29, 0.96);
+  --ui-hud-border: rgba(216, 243, 220, 0.16);
+  --ui-hud-text: #f4f9f4;
+  --ui-hud-muted: #95b8a1;
+
+  --ui-text-primary: #14281d;
+  --ui-text-secondary: #3b5244;
+  --ui-text-muted: #5c7565;
+  --ui-border-subtle: #d8e2d5;
+  --ui-border-strong: #bccdb8;
+
+  --ui-accent-from: #2d6a4f;
+  --ui-accent-to: #1b4332;
+  --ui-accent-solid: #2d6a4f;
+  --ui-accent-soft: #e9f5ee;
+  --ui-accent-border: #b7e4c7;
+  --ui-accent-glow: rgba(45, 106, 79, 0.22);
+
+  --ui-advisor-bg: #f2f8f3;
+  --ui-eta-bg: #14281d;
+  --ui-eta-text: #f4f9f4;
+
+  --ui-alert-bg: #f6f4df;
+  --ui-alert-border: #dcd6a8;
+  --ui-alert-text: #4d4618;
+
+  --ui-login-bg: linear-gradient(165deg, #102419 0%, #1b4332 55%, #0d1d14 100%);
+}
+
+/* 3. Scenery — Vellore Misty Hills */
+:root[data-ui-theme='scenery'] {
+  --ui-bg-canvas: #f3efe9;
+  --ui-bg-elevated: #fcfaf7;
+  --ui-bg-subtle: #f7f3ed;
+  --ui-surface-glass: rgba(252, 250, 247, 0.94);
+  --ui-surface-glass-strong: rgba(252, 250, 247, 0.98);
+
+  --ui-hud-bg: rgba(30, 41, 54, 0.9);
+  --ui-hud-bg-solid: #1e2936;
+  --ui-hud-bg-elevated: rgba(30, 41, 54, 0.96);
+  --ui-hud-border: rgba(244, 237, 228, 0.16);
+  --ui-hud-text: #faf7f2;
+  --ui-hud-muted: #a9b4c0;
+
+  --ui-text-primary: #222b35;
+  --ui-text-secondary: #535e69;
+  --ui-text-muted: #737d87;
+  --ui-border-subtle: #e4ddd3;
+  --ui-border-strong: #cfc5b8;
+
+  --ui-accent-from: #b85d3b;
+  --ui-accent-to: #984628;
+  --ui-accent-solid: #b85d3b;
+  --ui-accent-soft: #faefe9;
+  --ui-accent-border: #e8c7b7;
+  --ui-accent-glow: rgba(184, 93, 59, 0.22);
+
+  --ui-advisor-bg: #faf5ef;
+  --ui-eta-bg: #1e2936;
+  --ui-eta-text: #faf7f2;
+
+  --ui-alert-bg: #f8efdf;
+  --ui-alert-border: #e5cfa8;
+  --ui-alert-text: #6b471b;
+
+  --ui-login-bg: linear-gradient(165deg, #273444 0%, #3d4e5e 52%, #1d2530 100%);
+}
+
+/* 4. Grass — Sunlit Campus Meadow */
+:root[data-ui-theme='grass'] {
+  --ui-bg-canvas: #edf5e8;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-subtle: #f4faf0;
+  --ui-surface-glass: rgba(255, 255, 255, 0.94);
+  --ui-surface-glass-strong: rgba(255, 255, 255, 0.98);
+
+  --ui-hud-bg: rgba(26, 51, 24, 0.9);
+  --ui-hud-bg-solid: #1a3318;
+  --ui-hud-bg-elevated: rgba(26, 51, 24, 0.96);
+  --ui-hud-border: rgba(217, 249, 157, 0.18);
+  --ui-hud-text: #f7fee7;
+  --ui-hud-muted: #a3be9a;
+
+  --ui-text-primary: #1a2e18;
+  --ui-text-secondary: #3f5c3c;
+  --ui-text-muted: #5c7a58;
+  --ui-border-subtle: #d2e4c9;
+  --ui-border-strong: #b6d1a8;
+
+  --ui-accent-from: #3a7d2c;
+  --ui-accent-to: #2b6120;
+  --ui-accent-solid: #3a7d2c;
+  --ui-accent-soft: #eef8e8;
+  --ui-accent-border: #bfe2b2;
+  --ui-accent-glow: rgba(58, 125, 44, 0.22);
+
+  --ui-advisor-bg: #f3faf0;
+  --ui-eta-bg: #1a3318;
+  --ui-eta-text: #f7fee7;
+
+  --ui-alert-bg: #f9f7d9;
+  --ui-alert-border: #e4dd8f;
+  --ui-alert-text: #544e12;
+
+  --ui-login-bg: linear-gradient(165deg, #162e14 0%, #275321 55%, #112210 100%);
+}
+
+/* 5. Space — Deep Observatory (Restrained Dark Mode) */
+:root[data-ui-theme='space'] {
+  --ui-bg-canvas: #090d16;
+  --ui-bg-elevated: #121826;
+  --ui-bg-subtle: #182133;
+  --ui-surface-glass: rgba(16, 22, 36, 0.92);
+  --ui-surface-glass-strong: rgba(14, 19, 32, 0.96);
+
+  --ui-hud-bg: rgba(9, 13, 22, 0.88);
+  --ui-hud-bg-solid: #090d16;
+  --ui-hud-bg-elevated: rgba(14, 19, 32, 0.96);
+  --ui-hud-border: rgba(148, 163, 184, 0.2);
+  --ui-hud-text: #f1f5f9;
+  --ui-hud-muted: #94a3b8;
+
+  --ui-text-primary: #f1f5f9;
+  --ui-text-secondary: #cbd5e1;
+  --ui-text-muted: #94a3b8;
+  --ui-border-subtle: rgba(148, 163, 184, 0.18);
+  --ui-border-strong: rgba(148, 163, 184, 0.32);
+
+  --ui-accent-from: #3b82f6;
+  --ui-accent-to: #2563eb;
+  --ui-accent-solid: #60a5fa;
+  --ui-accent-soft: rgba(59, 130, 246, 0.16);
+  --ui-accent-border: rgba(96, 165, 250, 0.35);
+  --ui-accent-glow: rgba(59, 130, 246, 0.25);
+
+  --ui-advisor-bg: #161f33;
+  --ui-eta-bg: #2563eb;
+  --ui-eta-text: #ffffff;
+
+  --ui-success-soft: rgba(16, 185, 129, 0.16);
+  --ui-success-border: rgba(52, 211, 153, 0.35);
+  --ui-success-text: #6ee7b7;
+
+  --ui-alert-bg: #1e2334;
+  --ui-alert-border: rgba(251, 191, 36, 0.32);
+  --ui-alert-text: #fde68a;
+
+  --ui-login-bg:
+    radial-gradient(1.5px 1.5px at 18% 22%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 78% 16%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 64% 38%, rgba(191, 219, 254, 0.5), transparent),
+    radial-gradient(1px 1px at 32% 72%, rgba(255, 255, 255, 0.35), transparent),
+    linear-gradient(170deg, #060911 0%, #0d1424 60%, #05070d 100%);
+}
+
+/* 6. Wooden — Warm Teak & Paper */
+:root[data-ui-theme='wooden'] {
+  --ui-bg-canvas: #f2ebe1;
+  --ui-bg-elevated: #faf6f0;
+  --ui-bg-subtle: #f5efe6;
+  --ui-surface-glass: rgba(250, 246, 240, 0.95);
+  --ui-surface-glass-strong: rgba(250, 246, 240, 0.98);
+
+  --ui-hud-bg: rgba(43, 30, 22, 0.92);
+  --ui-hud-bg-solid: #2b1e16;
+  --ui-hud-bg-elevated: rgba(43, 30, 22, 0.97);
+  --ui-hud-border: rgba(235, 218, 198, 0.18);
+  --ui-hud-text: #faf5ee;
+  --ui-hud-muted: #c2b1a1;
+  --ui-hud-texture: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.02) 0px,
+    rgba(255, 255, 255, 0.02) 2px,
+    transparent 2px,
+    transparent 9px
+  );
+
+  --ui-text-primary: #2b1e16;
+  --ui-text-secondary: #5c4637;
+  --ui-text-muted: #7c6555;
+  --ui-border-subtle: #e0d4c3;
+  --ui-border-strong: #c9b8a1;
+
+  --ui-accent-from: #9a5528;
+  --ui-accent-to: #7c421d;
+  --ui-accent-solid: #9a5528;
+  --ui-accent-soft: #f6ebe0;
+  --ui-accent-border: #dfc3a8;
+  --ui-accent-glow: rgba(154, 85, 40, 0.22);
+
+  --ui-advisor-bg: #f6efe5;
+  --ui-eta-bg: #2b1e16;
+  --ui-eta-text: #faf5ee;
+
+  --ui-alert-bg: #f5ebd4;
+  --ui-alert-border: #dcc699;
+  --ui-alert-text: #5a3e14;
+
+  --ui-login-bg:
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 3px,
+      transparent 3px,
+      transparent 14px
+    ),
+    linear-gradient(165deg, #2b1e16 0%, #3f2b1f 55%, #1f1510 100%);
 }
 
 /* --------------------------------------------------------------------------
-   Global Typography, Rendering & Tactile Micro-Interactions
+   Global Typography & Tactile Interaction
    -------------------------------------------------------------------------- */
+html,
 body {
+  height: 100%;
   font-family: var(--ui-font-body);
   color: var(--ui-text-primary);
   background: var(--ui-bg-canvas);
@@ -104,22 +324,19 @@ h3,
 }
 
 button {
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.15s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, border-color 0.16s ease, opacity 0.15s ease;
 }
 
 button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-/* --------------------------------------------------------------------------
-   Animated Live Telemetry Beacon
-   -------------------------------------------------------------------------- */
 @keyframes scmts-beacon {
   0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
   }
   100% {
     box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
@@ -129,71 +346,84 @@ button:active:not(:disabled) {
 .conn--live .conn__dot,
 .shift__badge--sharing .shift__dot {
   background: #10b981;
-  animation: scmts-beacon 2s ease-out infinite;
+  animation: scmts-beacon 2.2s ease-out infinite;
 }
 
 /* --------------------------------------------------------------------------
-   Atmospheric Sign-In Screen
+   Sign-In Screen
    -------------------------------------------------------------------------- */
 .login-screen {
   background: var(--ui-login-bg);
 }
 
 .login-hero__badge {
-  padding: 5px 14px;
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(125, 211, 252, 0.35);
-  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 5px 13px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
 }
 
 .login-hero h1 {
-  font-size: clamp(1.85rem, 1.4rem + 1.8vw, 2.35rem);
+  font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.25rem);
   font-weight: 800;
   letter-spacing: -0.03em;
-  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #ffffff;
 }
 
 .login-card {
-  background: var(--ui-surface-glass-strong);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 24px;
-  padding: 26px 22px;
-  box-shadow: 0 28px 60px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 22px;
+  padding: 24px 20px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.35);
+}
+
+.login-card label {
+  color: var(--ui-text-secondary);
 }
 
 .login-card input {
   border-radius: var(--ui-radius-control);
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
+  background: var(--ui-bg-subtle);
+  border: 1.5px solid var(--ui-border-strong);
+  color: var(--ui-text-primary);
 }
 
 .login-card input:focus {
   border-color: var(--ui-accent-solid);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+  background: var(--ui-bg-elevated);
+  box-shadow: 0 0 0 3px var(--ui-accent-glow);
+}
+
+.login-pass-toggle {
+  color: var(--ui-accent-solid);
 }
 
 .login-submit {
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   box-shadow: var(--ui-shadow-cta);
-  letter-spacing: 0.01em;
 }
 
 /* --------------------------------------------------------------------------
-   Desktop Top Header & Map Bar Polish
+   Headers & Navigation Chrome (Safe-Area Clearance Preserved!)
    -------------------------------------------------------------------------- */
-.app-header--student {
-  background: var(--ui-hud-bg-solid);
+.app-header--student,
+.app-header--driver {
+  background-color: var(--ui-hud-bg-solid);
+  background-image: var(--ui-hud-texture);
   color: var(--ui-hud-text);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-  padding: 10px 18px;
+  border-bottom: 1px solid var(--ui-hud-border);
+  padding: 12px 18px;
+}
+
+/* Placed AFTER .app-header--student so iOS 26 status-bar clearance is NEVER overridden */
+.app-header.app-header--safe-top {
+  padding-top: max(14px, calc(env(safe-area-inset-top, 0px) + 22px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: 12px;
 }
 
 .brand {
@@ -208,14 +438,13 @@ button:active:not(:disabled) {
   align-items: center;
   justify-content: center;
   padding: 5px 10px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   color: #ffffff;
   font-family: var(--ui-font-display);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  box-shadow: 0 4px 12px var(--ui-accent-glow);
 }
 
 .brand__text {
@@ -227,7 +456,7 @@ button:active:not(:disabled) {
 .brand__text h1 {
   font-size: 1.05rem;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--ui-hud-text);
 }
 
 .brand__sub {
@@ -242,53 +471,81 @@ button:active:not(:disabled) {
   border-radius: var(--ui-radius-pill);
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #f8fafc;
+  color: var(--ui-hud-text);
   text-decoration: none;
   font-size: 0.84rem;
   font-weight: 600;
 }
 
-.nav-pill:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
 .btn-ghost {
   background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--ui-hud-text);
   border-radius: var(--ui-radius-pill);
   padding: 7px 14px;
   font-size: 0.84rem;
   font-weight: 600;
 }
 
+.desktop-theme-select {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.desktop-theme-select select {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  border: 1px solid var(--ui-border-strong);
+  cursor: pointer;
+}
+
 /* --------------------------------------------------------------------------
-   Frosted Glass Student Panel & Mobile Draggable Bottom Sheet
+   Student Side Panel, Trip Form & Advisor Card
    -------------------------------------------------------------------------- */
 .app--student .side-panel {
   background: var(--ui-surface-glass);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  color: var(--ui-text-primary);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 @media (min-width: 768px) {
   .app--student .side-panel {
     top: 16px;
     right: 16px;
-    width: 360px;
-    border-radius: 22px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.06);
+    width: 356px;
+    border-radius: 20px;
+    border: 1px solid var(--ui-border-subtle);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14);
     padding: 18px;
   }
 }
 
-/* Quick Destination Stop Chips */
+.app--student .trip-panel label {
+  color: var(--ui-text-secondary);
+}
+
+.app--student .trip-panel select {
+  border-radius: var(--ui-radius-control);
+  border: 1.5px solid var(--ui-border-strong);
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+}
+
+.app--student .trip-panel select:focus {
+  border-color: var(--ui-accent-solid);
+  box-shadow: 0 0 0 3px var(--ui-accent-glow);
+}
+
 .quick-stop-chip {
   background: var(--ui-bg-subtle);
   border: 1px solid var(--ui-border-subtle);
   color: var(--ui-text-primary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .quick-stop-chip:hover {
@@ -297,141 +554,265 @@ button:active:not(:disabled) {
 }
 
 .quick-stop-chip--active {
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   border-color: transparent;
   color: #ffffff;
-  box-shadow: 0 4px 12px var(--ui-accent-glow);
 }
 
-.app--student .trip-panel select {
-  border-radius: var(--ui-radius-control);
-  border: 1.5px solid var(--ui-border-subtle);
-  background: var(--ui-bg-elevated);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+.trip-panel__gps-pill {
+  color: var(--ui-success-text);
+  background: var(--ui-success-soft);
+  border-color: var(--ui-success-border);
+}
+
+.side-panel .link-button {
+  color: var(--ui-accent-solid);
 }
 
 .app--student .trip-panel__submit {
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   box-shadow: var(--ui-shadow-cta);
-  letter-spacing: 0.01em;
 }
 
-/* Hero Advisor Recommendation Card */
+/* Advisor Card */
 .app--student .advisor {
-  background:
-    radial-gradient(320px circle at 100% 0%, rgba(59, 130, 246, 0.14), transparent 60%),
-    linear-gradient(160deg, #f8fbff 0%, #eef5ff 100%);
+  background: var(--ui-advisor-bg);
   border: 1px solid var(--ui-accent-border);
   border-radius: var(--ui-radius-card);
-  padding: 15px;
+  padding: 14px;
   box-shadow: var(--ui-shadow-card);
 }
 
-.advisor__eta-badge {
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+.app--student .advisor h2 {
+  color: var(--ui-accent-solid);
 }
 
-.advisor__eta-main {
-  font-size: 1.08rem;
+.app--student .advisor__top,
+.advisor__alt-title {
+  color: var(--ui-text-primary);
+}
+
+.advisor__board-stop,
+.advisor__live,
+.advisor__alt-meta,
+.advisor__asof,
+.nearby__note,
+.nearby__hint {
+  color: var(--ui-text-secondary);
+}
+
+.advisor__eta-badge {
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: var(--ui-eta-bg);
+  color: var(--ui-eta-text);
 }
 
 .advisor__pill {
-  padding: 4px 10px;
-  border-radius: var(--ui-radius-pill);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-primary);
+}
+
+.advisor__pill--walk {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent-solid);
 }
 
 .app--student .btn-board {
-  border-radius: 13px;
-  background: linear-gradient(135deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
   box-shadow: var(--ui-shadow-cta-success);
-  letter-spacing: 0.01em;
+}
+
+.advisor__boarded {
+  background: var(--ui-success-soft);
+  border-color: var(--ui-success-border);
+  color: var(--ui-success-text);
 }
 
 .advisor__focus-btn {
-  background: #ffffff;
+  background: var(--ui-bg-elevated);
   border: 1px solid var(--ui-accent-border);
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.1);
+  color: var(--ui-accent-solid);
 }
 
 .advisor__alt-btn {
-  border-radius: 13px;
-  padding: 10px 12px;
-  border: 1px solid rgba(191, 219, 254, 0.7);
-  border-left: 3.5px solid var(--ui-accent-solid);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  border-left: 3px solid var(--ui-accent-solid);
+  border-radius: 12px;
+  padding: 9px 11px;
+  color: var(--ui-text-primary);
 }
 
-.advisor__alt-btn:hover {
-  border-color: var(--ui-accent-solid);
-  background: #f8fbff;
+.app--student .nearby {
+  border-top-color: var(--ui-border-subtle);
 }
 
-/* Nearby Buses Card List */
+.app--student .nearby summary {
+  color: var(--ui-text-primary);
+}
+
 .app--student .side-panel .nearby__item {
-  border-radius: 13px;
+  border-radius: 12px;
   padding: 10px 12px;
   background: var(--ui-bg-elevated);
   border: 1px solid var(--ui-border-subtle);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  color: var(--ui-text-primary);
 }
 
 /* --------------------------------------------------------------------------
-   Mobile Floating HUD, Map FABs, Sheet & Tab Bar Polish
+   Mobile Shell Fix (Zero Bottom Gap on iOS Standalone!) + Theme Picker
    -------------------------------------------------------------------------- */
 @media (max-width: 767px) {
+  html,
+  body {
+    background: var(--ui-hud-bg-solid);
+  }
+
+  /* Pin full-screen student app frame so iOS initial viewport never leaves a bottom gap */
+  .app--with-tabs {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--ui-bg-canvas);
+  }
+
+  .app--student .alerts__box {
+    background: var(--ui-alert-bg);
+    border-bottom-color: var(--ui-alert-border);
+    color: var(--ui-alert-text);
+  }
+
+  .app--student .alerts__box--compact .alerts__more {
+    background: rgba(0, 0, 0, 0.08);
+    color: var(--ui-alert-text);
+  }
+
   .mobile-hud-brand {
-    background: var(--ui-hud-bg);
-    backdrop-filter: blur(22px) saturate(185%);
-    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    background-color: var(--ui-hud-bg);
+    background-image: var(--ui-hud-texture);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--ui-hud-border);
+    color: var(--ui-hud-text);
     box-shadow: var(--ui-shadow-hud);
-    padding: 7px 14px 7px 8px;
+  }
+
+  .mobile-hud-badge {
+    background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  }
+
+  .mobile-hud-count {
+    color: var(--ui-hud-muted);
   }
 
   .map-fab {
-    width: 46px;
-    height: 46px;
-    border-radius: 16px;
-    background: var(--ui-hud-bg);
-    backdrop-filter: blur(22px) saturate(185%);
-    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background-color: var(--ui-hud-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--ui-hud-border);
+    color: var(--ui-hud-text);
     box-shadow: var(--ui-shadow-hud);
   }
 
   .map-fab--active {
-    background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
-    border-color: rgba(147, 197, 253, 0.65);
-    box-shadow: 0 8px 20px var(--ui-accent-glow);
+    background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+    border-color: rgba(255, 255, 255, 0.32);
   }
 
   .mobile-layers-popover {
-    background: var(--ui-hud-bg-elevated);
-    backdrop-filter: blur(24px) saturate(185%);
-    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    width: 244px;
+    padding: 10px;
+    background-color: var(--ui-hud-bg-elevated);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--ui-hud-border);
-    border-radius: 18px;
-    box-shadow: 0 18px 42px rgba(2, 6, 23, 0.5);
+    border-radius: 16px;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+  }
+
+  .mobile-layer-toggle--on {
+    background: var(--ui-accent-solid);
+  }
+
+  .mobile-theme-section {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--ui-hud-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mobile-theme-section__label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ui-hud-muted);
+    padding: 0 2px;
+  }
+
+  .mobile-theme-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .theme-swatch-btn {
+    min-block-size: 40px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--ui-hud-text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .theme-swatch-btn--active {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.65);
+    font-weight: 700;
+  }
+
+  .theme-swatch-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    flex-shrink: 0;
   }
 
   .app--student .side-panel.bottom-sheet {
     border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
     background: var(--ui-surface-glass-strong);
-    backdrop-filter: blur(26px) saturate(185%);
-    -webkit-backdrop-filter: blur(26px) saturate(185%);
-    border-top: 1px solid rgba(255, 255, 255, 0.9);
+    border-top: 1px solid var(--ui-border-subtle);
     box-shadow: var(--ui-shadow-sheet);
   }
 
-  .bottom-sheet__pill {
-    width: 42px;
-    height: 5px;
-    background: #cbd5e1;
+  .bottom-sheet__grabber {
+    border-bottom-color: var(--ui-border-subtle);
+  }
+
+  .bottom-sheet__summary-title {
+    color: var(--ui-text-primary);
+  }
+
+  .bottom-sheet__summary-sub {
+    color: var(--ui-text-secondary);
   }
 
   .bottom-sheet__chevron {
@@ -440,22 +821,32 @@ button:active:not(:disabled) {
   }
 
   .mobile-tabs {
-    background: rgba(15, 23, 42, 0.94);
-    backdrop-filter: blur(24px) saturate(185%);
-    -webkit-backdrop-filter: blur(24px) saturate(185%);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 -6px 24px rgba(2, 6, 23, 0.22);
+    background-color: var(--ui-hud-bg-solid);
+    background-image: var(--ui-hud-texture);
+    border-top: 1px solid var(--ui-hud-border);
+  }
+
+  .mobile-tabs__item {
+    color: var(--ui-hud-muted);
   }
 
   .mobile-tabs__item--active {
-    background: linear-gradient(135deg, rgba(37, 99, 235, 0.32) 0%, rgba(79, 70, 229, 0.32) 100%);
-    box-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.25);
+    color: var(--ui-hud-text);
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .history {
+    background: var(--ui-bg-canvas);
   }
 }
 
 /* --------------------------------------------------------------------------
    Trip History Cards & Tactile Rating Pills
    -------------------------------------------------------------------------- */
+.history {
+  background: var(--ui-bg-canvas);
+}
+
 .trip-card {
   background: var(--ui-bg-elevated);
   border: 1px solid var(--ui-border-subtle);
@@ -463,28 +854,35 @@ button:active:not(:disabled) {
   padding: 18px;
   box-shadow: var(--ui-shadow-card);
   gap: 8px;
+  color: var(--ui-text-primary);
 }
 
 .trip-dest {
-  font-size: 1.12rem;
+  font-size: 1.1rem;
   font-weight: 800;
   color: var(--ui-text-primary);
+}
+
+.trip-time,
+.trip-meta,
+.history-note {
+  color: var(--ui-text-secondary);
 }
 
 .trip-card > button {
   align-self: flex-start;
   min-block-size: 44px;
   padding: 8px 16px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   font-weight: 700;
   font-size: 0.88rem;
-  box-shadow: 0 4px 12px var(--ui-accent-glow);
+  box-shadow: var(--ui-shadow-cta);
 }
 
 .rating-choices {
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ui-bg-subtle);
   gap: 8px;
   padding: 12px;
@@ -494,81 +892,104 @@ button:active:not(:disabled) {
   padding: 4px 12px;
   border-radius: var(--ui-radius-pill);
   border: 1.5px solid var(--ui-border-strong);
-  background: #ffffff;
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
   font-weight: 700;
   cursor: pointer;
 }
 
 .rating-choice:has(input:checked) {
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   border-color: transparent;
   color: #ffffff;
-  box-shadow: 0 4px 10px var(--ui-accent-glow);
 }
 
 .rating-form button[type='submit'] {
   min-block-size: 46px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
+  background: linear-gradient(180deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
   font-weight: 700;
   box-shadow: var(--ui-shadow-cta-success);
 }
 
 /* --------------------------------------------------------------------------
-   Driver Cockpit Luxury Polish
+   Driver Cockpit
    -------------------------------------------------------------------------- */
+.driver-page {
+  background: var(--ui-bg-canvas);
+}
+
 .driver-banner {
-  background:
-    radial-gradient(280px circle at 95% 10%, rgba(16, 185, 129, 0.22), transparent 60%),
-    linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 20px;
+  background-color: var(--ui-hud-bg-solid);
+  background-image: var(--ui-hud-texture);
+  border: 1px solid var(--ui-hud-border);
+  border-radius: 18px;
   padding: 16px 18px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+  color: var(--ui-hud-text);
 }
 
 .driver-tabs {
-  background: #e2e8f0;
-  border-radius: 15px;
-  padding: 5px;
+  background: var(--ui-border-subtle);
+  border-radius: 14px;
+  padding: 4px;
+}
+
+.driver-tab {
+  color: var(--ui-text-secondary);
 }
 
 .driver-tab--active {
-  border-radius: 11px;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  border-radius: 10px;
 }
 
 .shift,
-.passengers {
-  border-radius: 20px;
-  padding: 18px;
+.passengers,
+.driver-stop {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  border-radius: 18px;
   border: 1px solid var(--ui-border-subtle);
   box-shadow: var(--ui-shadow-card);
 }
 
+.passengers__form select,
+.passengers__form input {
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  border-color: var(--ui-border-strong);
+}
+
 .shift__main--start {
-  background: linear-gradient(135deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
+  background: linear-gradient(180deg, var(--ui-success-from) 0%, var(--ui-success-to) 100%);
   box-shadow: var(--ui-shadow-cta-success);
 }
 
 .shift__main--stop {
-  background: linear-gradient(135deg, var(--ui-danger-from) 0%, var(--ui-danger-to) 100%);
+  background: linear-gradient(180deg, var(--ui-danger-from) 0%, var(--ui-danger-to) 100%);
 }
 
 .stepper-btn {
   background: var(--ui-bg-subtle);
-  border: 1.5px solid var(--ui-border-subtle);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  border: 1.5px solid var(--ui-border-strong);
+  color: var(--ui-text-primary);
+}
+
+.preset-chip {
+  background: var(--ui-bg-subtle);
+  border-color: var(--ui-border-subtle);
+  color: var(--ui-text-secondary);
 }
 
 .preset-chip--active {
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   border-color: transparent;
-  box-shadow: 0 4px 12px var(--ui-accent-glow);
+  color: #ffffff;
 }
 
 .passengers__submit {
-  background: linear-gradient(135deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
   box-shadow: var(--ui-shadow-cta);
 }
 

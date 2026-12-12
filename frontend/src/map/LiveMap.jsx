@@ -8,6 +8,7 @@ import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import BottomSheet from '../mobile/BottomSheet.jsx'
 import { hapticTap } from '../mobile/nativeBridge.js'
+import { loadUiTheme, saveUiTheme, UI_THEMES } from '../mobile/uiThemes.js'
 import { stopLabel } from '../trip/tripLogic.js'
 import TripPanel from '../trip/TripPanel.jsx'
 import { useTripRequest } from '../trip/useTripRequest.js'
@@ -59,6 +60,7 @@ export default function LiveMap() {
   const [focus, setFocus] = useState(null)
   const [selectedBusId, setSelectedBusId] = useState(null)
   const [theme, setTheme] = useState('light') // 'light' | 'satellite' | 'dark'
+  const [uiTheme, setUiTheme] = useState(() => loadUiTheme())
   const [is3D, setIs3D] = useState(true)
   const [recenterSignal, setRecenterSignal] = useState(0)
   const [flyToUserSignal, setFlyToUserSignal] = useState(0)
@@ -159,6 +161,14 @@ export default function LiveMap() {
     setTheme((t) => (t === 'light' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
   }
 
+  const selectUiTheme = (id) => {
+    hapticTap('light')
+    const applied = saveUiTheme(id)
+    setUiTheme(applied)
+    if (applied === 'space') setTheme('dark')
+    else if (theme === 'dark') setTheme('light')
+  }
+
   return (
     <section className={`map-wrap map-wrap--${theme}`}>
       {/* Desktop map bar (>= 768px) */}
@@ -211,6 +221,15 @@ export default function LiveMap() {
           >
             Walkways
           </button>
+          <label className="desktop-theme-select" aria-label="App theme">
+            <select value={uiTheme} onChange={(e) => selectUiTheme(e.target.value)}>
+              {UI_THEMES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  Theme: {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="button" className="layer-chip" onClick={() => setRecenterSignal((n) => n + 1)}>
             Recenter
           </button>
@@ -336,9 +355,34 @@ export default function LiveMap() {
                 aria-pressed={layers.walkways}
                 onClick={() => setLayers((l) => ({ ...l, walkways: !l.walkways }))}
               >
-                <span>🚶 Campus Walkways</span>
+                <span>Campus Walkways</span>
                 <span>{layers.walkways ? 'On' : 'Off'}</span>
               </button>
+
+              <div className="mobile-theme-section">
+                <span className="mobile-theme-section__label">App Theme</span>
+                <div className="mobile-theme-grid" role="group" aria-label="Choose app theme">
+                  {UI_THEMES.map((t) => {
+                    const active = uiTheme === t.id
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`theme-swatch-btn${active ? ' theme-swatch-btn--active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => selectUiTheme(t.id)}
+                      >
+                        <span
+                          className="theme-swatch-dot"
+                          style={{ background: t.swatch, borderColor: t.hud }}
+                          aria-hidden="true"
+                        />
+                        <span>{t.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           )}
 
