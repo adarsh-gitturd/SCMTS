@@ -17,9 +17,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./db/migrations/002_route_path.sql:/docker-entrypoint-initdb.d/02-route-path.sql:ro
-      - ./db/migrations/003_phase6_telemetry.sql:/docker-entrypoint-initdb.d/03-phase6.sql:ro
-      - ./db/seed_vit.sql:/docker-entrypoint-initdb.d/04-seed-vit.sql:ro
+      - ./db/seed_vit.sql:/docker-entrypoint-initdb.d/02-seed-vit.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
       interval: 5s
