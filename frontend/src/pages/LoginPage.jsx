@@ -29,14 +29,14 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false)
   const [staffOpen, setStaffOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [guestLoading, setGuestLoading] = useState(false)
+  const [guestRole, setGuestRole] = useState(null) // 'student' | 'driver' | 'admin' | null
   const [error, setError] = useState('')
   const [guestError, setGuestError] = useState('')
   const [serverOpen, setServerOpen] = useState(false)
   const [serverInput, setServerInput] = useState(() => getCustomServerUrl())
   const [serverSaved, setServerSaved] = useState('')
 
-  const busy = loading || guestLoading
+  const busy = loading || guestRole !== null
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -54,18 +54,18 @@ export default function LoginPage() {
     }
   }
 
-  async function handleGuestLogin() {
+  async function handleGuestLogin(role = 'student') {
     if (busy) return
     hapticTap('medium')
     setError('')
     setGuestError('')
-    setGuestLoading(true)
+    setGuestRole(role)
     try {
-      await loginGuest()
-      // Success: RedirectIfAuthed sends the user to the student map.
+      await loginGuest(role)
+      // Success: RedirectIfAuthed sends the user to the role's home page.
     } catch (err) {
       setGuestError(loginErrorMessage(err))
-      setGuestLoading(false)
+      setGuestRole(null)
     }
   }
 
@@ -169,13 +169,31 @@ export default function LoginPage() {
             <button
               type="button"
               className="login-submit login-submit--student"
-              onClick={handleGuestLogin}
+              onClick={() => handleGuestLogin('student')}
               disabled={busy}
             >
-              {guestLoading ? 'Opening Student Map…' : 'Open Live Campus Map'}
+              {guestRole === 'student' ? 'Opening Student Map…' : 'Open Live Campus Map (Student)'}
             </button>
+            <div className="login-role-row" role="group" aria-label="Quick role preview">
+              <button
+                type="button"
+                className="login-guest"
+                onClick={() => handleGuestLogin('driver')}
+                disabled={busy}
+              >
+                {guestRole === 'driver' ? 'Opening Driver…' : 'Driver Mode'}
+              </button>
+              <button
+                type="button"
+                className="login-guest"
+                onClick={() => handleGuestLogin('admin')}
+                disabled={busy}
+              >
+                {guestRole === 'admin' ? 'Opening Admin…' : 'Admin Mode'}
+              </button>
+            </div>
             <p className="login-guest__hint">
-              Instant student access — live 3D shuttles &amp; AI ETAs with no password needed.
+              One-tap access to Student 3D Map, Driver Cockpit, or Admin Digital Twin — no password needed.
             </p>
             {guestError && (
               <p className="login-error" role="alert">

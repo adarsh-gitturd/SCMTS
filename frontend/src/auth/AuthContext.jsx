@@ -41,10 +41,13 @@ export function AuthProvider({ children }) {
     [applyAuthResponse],
   )
 
-  const loginGuest = useCallback(async () => {
-    const data = await apiLoginAsGuest()
-    return applyAuthResponse(data)
-  }, [applyAuthResponse])
+  const loginGuest = useCallback(
+    async (role = 'student') => {
+      const data = await apiLoginAsGuest(role)
+      return applyAuthResponse(data)
+    },
+    [applyAuthResponse],
+  )
 
   useEffect(() => {
     setUnauthorizedHandler(logout)

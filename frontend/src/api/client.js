@@ -64,8 +64,8 @@ export function login(email, password) {
   return request('POST', '/auth/login', { email, password })
 }
 
-export function loginAsGuest() {
-  return request('POST', '/auth/guest')
+export function loginAsGuest(role = 'student') {
+  return request('POST', '/auth/guest', { role })
 }
 
 export const api = {

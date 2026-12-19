@@ -472,6 +472,17 @@ button:active:not(:disabled) {
   font-size: 1.02rem;
 }
 
+.login-role-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.login-role-row .login-guest {
+  min-block-size: 44px;
+  font-size: 0.88rem;
+}
+
 .login-staff-toggle {
   width: 100%;
   min-block-size: 46px;
