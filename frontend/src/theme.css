@@ -3024,8 +3024,9 @@ html[data-ui-theme='wooden'] {
   top: calc(100% + 8px);
   right: 0;
   z-index: 1200;
-  width: 232px;
+  width: min(260px, calc(100vw - 24px));
   padding: 10px;
+  box-sizing: border-box;
   border-radius: 16px;
   background-color: var(--ui-hud-bg-elevated);
   backdrop-filter: blur(22px);
@@ -3036,11 +3037,14 @@ html[data-ui-theme='wooden'] {
 
 .hdr-theme__grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .hdr-theme__opt {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-block-size: 38px;
   padding: 6px 8px;
   border-radius: 10px;
@@ -3049,10 +3053,17 @@ html[data-ui-theme='wooden'] {
   color: var(--ui-hud-text);
   font-size: 0.78rem;
   font-weight: 600;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  overflow: hidden;
   cursor: pointer;
+}
+
+.hdr-theme__opt > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hdr-theme__opt--active {
