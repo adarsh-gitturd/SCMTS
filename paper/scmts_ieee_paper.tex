@@ -1,0 +1,347 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{balance}
+
+\begin{document}
+
+\title{SCMTS: A Zero-Hardware, Uncertainty-Aware Smart Campus Mobility Platform with Adaptive Conformal ETA, Online Trust-Gated Fallback, and Auto-Calibrating 3D Digital Twin}
+
+\author{
+\IEEEauthorblockN{Adarsh Wilson}
+\IEEEauthorblockA{School of Computer Science and Engineering\\
+Vellore Institute of Technology, Vellore, Tamil Nadu, India\\
+Email: adarsh.wilson2026@vitstudent.ac.in}
+}
+
+\maketitle
+
+\begin{abstract}
+University campuses serve tens of thousands of daily commuters on open-boarding, zero-fare shuttle loops where dedicated automatic vehicle location (AVL) boxes, smart-card gates, and V2X roadside units are absent. A critical audit of 29 recent IEEE publications (2023--2026) reveals seven persistent gaps: hardware-dependent campus tracking apps without validated arrival-time prediction, uncalibrated point-only arrival estimates that fail under distribution shift, silent machine learning (ML) degradation during irregular campus disruptions, data-hungry deep models evaluated with random splits that leak temporal structure, smart-card-dependent passenger demand predictors, straight-line stop matching that ignores door-to-door walking cost, and heavyweight cloud-rendered 3D digital twins decoupled from live operations. We present SCMTS (Smart Campus Mobility Transportation System), an end-to-end, zero-hardware platform built in Go, MySQL, React, Capacitor, and MapLibre GL~JS. SCMTS introduces five tightly integrated algorithmic contributions: (1) a pure-Go Ridge arrival-time model paired with Asymmetric Sliding-Window Adaptive Conformal Inference (ASW-ACI) for non-exchangeable delay bounds; (2) a per-route exponentially weighted moving average (EWMA) online Trust Gate with hysteresis that automatically falls back to live physics when ML degrades; (3) smart-card-free short-term demand forecasting from pre-trip mobile intent with empirical wait-induced balking and Monte Carlo label-noise auditing; (4) polyline-aware door-to-door shuttle recommendation; and (5) a browser-native 3D campus digital twin that auto-calibrates route speeds and stop dwells from driver-smartphone geofences. Evaluated chronologically on both a 6-route VIT Vellore campus benchmark ($n=2{,}000$ trips) and real-world European AVL bus trips from the Zenodo~15839004 benchmark ($n=1{,}392$ Log-MAD-cleaned trips), SCMTS reduces VIT ETA MAE from 3.044 to 1.203~min (5-split expanding MASE~0.371), prevents 90\% conformal coverage collapse under a $+3.0$~min corridor shift (holding 89.0\% vs.\ 58.3\% on VIT and 89.2\% vs.\ 35.8\% on Zenodo while cutting Winkler penalty by 54.7\% and 73.6\%), caps severe disruption MAE by 30.3\% (VIT) and 77.4\% (Zenodo) via the Trust Gate, and improves 15-minute demand MAE by 35.25\% using live pre-trip intent (retaining $+$21.93\% gain even at 30\% missed-tap label noise).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Smart campus transit, bus arrival time prediction, adaptive conformal prediction, distribution shift, trust-gated fallback, passenger demand forecasting, 3D digital twin.
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+Large residential university campuses operate high-density internal shuttle fleets under constraints fundamentally different from municipal bus networks. At Vellore Institute of Technology (VIT), Vellore, tens of thousands of students commute daily across hostels, academic towers, and campus gates on open-boarding, zero-fare shuttle loops. Unlike metropolitan transit authorities equipped with dedicated automatic vehicle location (AVL) transponders, automated fare collection (AFC) smart-card gates, automatic passenger counters (APC), and V2X traffic signal infrastructure, campus operators typically possess none of these hardware subsystems. Meanwhile, campus traffic exhibits sharp, non-stationary regime shifts driven by lecture changeovers, examination schedules, monsoon bottlenecks, and ceremonial gate closures.
+
+To ground the design of a deployable campus mobility system, we conducted a deep full-text audit of 29 recent IEEE publications spanning campus bus tracking~\cite{viswanathan2025campus,swathika2026campus,adam2026iot,thothong2025shuttle,sulaiman2025onboard,raghavi2025lora,himanshu2025hybrid,sandhiya2025college}, bus arrival-time prediction~\cite{kumar2025review,horn2025benchmark,mansurova2025lightweight,tang2025dualstream,nandhini2026ensemble,narayanan2026multimodal}, uncertainty quantification and conformal prediction~\cite{xu2023conformal,ma2024metastnet,filom2024uq,liu2023privacy}, passenger demand and occupancy modeling~\cite{zhou2026transfer,zhou2026noiserobust,servizi2026scalable,joy2026atobs,wang2026drt,bharathi2026navibus}, and smart-campus or urban traffic digital twins~\cite{xu2026fudan,alvi2026predictive,afonso2026markov,yousefzadeh2025tgdt,lalaguna2026v2x}. Our audit exposes seven cross-cutting research gaps:
+
+\begin{enumerate}
+    \item \textbf{G1 (Hardware-Bound Campus Trackers Without Validated ETA):} Campus bus papers rely on custom microcontrollers (ESP32, Raspberry Pi, RFID, LoRa, or ultrasonic seat sensors) yet provide no evaluated arrival-time prediction or stop-level telemetry.
+    \item \textbf{G2 (Uncalibrated Point-Only ETAs Under Non-Stationarity):} Production transit trackers and deep ETA models emit single-number point estimates without formal uncertainty quantification (UQ), or assume i.i.d.\ exchangeability that collapses during corridor disruptions.
+    \item \textbf{G3 (Silent ML Failure During Disruptions):} Learned ETA and traffic models suffer catastrophic error spikes under sudden distribution shifts (e.g., road blockages or surges) because no runtime monitor gates ML against live physical velocity.
+    \item \textbf{G4 (Data-Hungry Models and Chronological Evaluation Leakage):} Heavyweight neural architectures require tens of thousands of trips and GPU training, and multiple studies evaluate with random $k$-fold splits that leak future temporal structure.
+    \item \textbf{G5 (Smart-Card-Dependent Demand Forecasting):} State-of-the-art bus ridership models assume continuous AFC/APC logs and discard real event surges as noise, leaving open-boarding campuses without demand visibility.
+    \item \textbf{G6 (Straight-Line Stop Matching):} Campus apps rank buses by Euclidean distance or static stop tables rather than true door-to-door walking plus waiting plus in-vehicle travel cost along road polylines.
+    \item \textbf{G7 (Decoupled, GPU-Heavy 3D Digital Twins):} Smart-campus digital twins demand dedicated GPU rendering clusters (e.g., RTX~4090) and static rule parameters rather than lightweight, self-calibrating browser twins connected directly to live fleet telemetry.
+\end{enumerate}
+
+To close all seven gaps simultaneously in a single production system, we design, implement, and benchmark \textbf{SCMTS} (Smart Campus Mobility Transportation System)---a zero-hardware, cross-platform mobile and web system deployed continuously on a lightweight cloud VM. Our main contributions are:
+\begin{itemize}
+    \item \textbf{Zero-Hardware Geofenced Campus Transit Architecture:} Driver smartphones stream GPS telemetry over WebSockets to a Go backend that automatically extracts polyline-projected stop arrivals, dwells, and real-time recommendations without dedicated IoT hardware.
+    \item \textbf{Pure-Go Ridge ETA with Asymmetric Sliding-Window Adaptive Conformal Inference (ASW-ACI):} A compact, interpretable linear delay model paired with an online asymmetric conformal calibrator that preserves nominal 90\% empirical coverage and protects commuters against early-arrival bus misses under severe corridor shifts.
+    \item \textbf{Self-Evaluating Online EWMA Trust Gate:} A per-route runtime monitor that compares ML absolute error against live rule-based physics via exponentially weighted moving averages with hysteresis, automatically switching to physics fallback during disruptions.
+    \item \textbf{Smart-Card-Free Pre-Trip Intent Demand Forecasting:} An OLS intent-augmented 15-minute demand estimator backed by empirical wait-induced balking curves and a 20-trial Monte Carlo missed-tap label-noise audit.
+    \item \textbf{Auto-Calibrating Browser-Native 3D Digital Twin:} A client-side MapLibre GL~JS 3D campus twin that updates corridor speeds and stop dwells directly from geofenced arrival logs and runs interactive what-if breakdown and demand-surge simulations.
+    \item \textbf{Rigorous Dual-Dataset Chronological Evaluation:} Strict expanding time-series validation (zero temporal leakage) on both a 6-route VIT Vellore campus benchmark and real-world European AVL bus trips from Zenodo~15839004~\cite{horn2025benchmark}.
+\end{itemize}
+
+% ============================================================================
+\section{Related Work and Critical Literature Audit}
+% ============================================================================
+We organize our review of the 29 verified IEEE studies across five tracks and summarize their capability coverage against SCMTS in Table~\ref{tab:lit_matrix}.
+
+\subsection{Campus Shuttle Tracking and IoT Prototypes}
+Recent campus transit implementations overwhelmingly focus on bespoke hardware retrofits: ESP32 with passive MFRC522 RFID and ultrasonic seat sensors~\cite{adam2026iot}, Raspberry Pi edge units with facial-recognition attendance~\cite{swathika2026campus}, 4G LTE microcontrollers~\cite{thothong2025shuttle}, and LoRa RYLR896 transceivers~\cite{raghavi2025lora}. Software-oriented mobile studies~\cite{viswanathan2025campus,sulaiman2025onboard,himanshu2025hybrid,sandhiya2025college} target student usability via cross-platform apps or grievance portals. Across all eight campus papers, however, empirical ETA evaluation is either entirely absent~\cite{viswanathan2025campus,swathika2026campus,adam2026iot,thothong2025shuttle,sulaiman2025onboard,raghavi2025lora,himanshu2025hybrid} or presented without a disclosed dataset or experimental protocol~\cite{sandhiya2025college}. Even where GPS tracking is field-tested over 30 days on 5 campus shuttles~\cite{thothong2025shuttle}, the promised ETA feature is neither formalized nor benchmarked. SCMTS eliminates per-bus hardware completely by turning the driver's smartphone into the telemetry source while providing evaluated, uncertainty-calibrated ETAs.
+
+\subsection{Bus ETA Prediction and Evaluation Rigor}
+Kumar et al.~\cite{kumar2025review} review 173 bus arrival-time studies and highlight right-skewed travel-time distributions, dwell-time dominance on short corridors, and recurring concept drift across seasons. Horn et al.~\cite{horn2025benchmark} release an 11~TB Dutch KV6/KV7-8 benchmark (Zenodo~15839004) introducing log-transformed Median Absolute Deviation (Log-MAD) outlier filtering, though they benchmark only link travel time without dwell accumulation. Recent ML architectures pair LSTM/Transformer dual-streams~\cite{tang2025dualstream}, stacking ensembles~\cite{nandhini2026ensemble}, BiLSTM-Attention with Kalman filtering~\cite{narayanan2026multimodal}, and lightweight BiLSTM models for data-constrained corridors~\cite{mansurova2025lightweight}.
+
+Our full-text audit uncovered recurring methodological pitfalls that inform SCMTS's protocol: Tang et al.~\cite{tang2025dualstream} achieve 21.65~s MAE on an NVIDIA A10 GPU (666~s/epoch) but list future-looking covariates ($RT(j+1)$, $RT(t+1)$) in their feature table; Mansurova et al.~\cite{mansurova2025lightweight} acknowledge temporal leakage in 5-fold cross-validation yet still apply it to deep baselines; Nandhini et al.~\cite{nandhini2026ensemble} frame regression ETA with undefined classification accuracy (99.85\%); and Narayanan et al.~\cite{narayanan2026multimodal} report bus BiLSTM metrics without comparing against any rule-based or historical baseline. SCMTS enforces strict chronological splits, expanding-window Time-Series Split (TSS), scale-free MASE, and baseline-first benchmarking against rule-based physics ($B_0$), historical mean ($B_1$), and weighted $k$-NN ($M_2$).
+
+\subsection{Uncertainty Quantification and Conformal Prediction}
+Filom and Razavi~\cite{filom2024uq} motivate Bayesian Neural Network uncertainty for travel time via MC Dropout ($T=50$ passes) but report only point RMSE/MAPE without coverage (PICP) or sharpness (MPIW) metrics. Liu et al.~\cite{liu2023privacy} preserve GPS trace privacy via $\epsilon$-geo-indistinguishability for travel-time distributions but assess distribution utility solely via visual CDF plots. For sequential time series where i.i.d.\ exchangeability fails, Xu and Xie~\cite{xu2023conformal} introduce EnbPI using sliding-window residuals, demonstrating that static split conformal coverage collapses under temporal shift (e.g., dropping to 0.646 on solar time series while adaptive sliding windows hold $\approx 0.90$), and Ma and Yang~\cite{ma2024metastnet} combine meta-learning with conformal intervals for cellular traffic. SCMTS brings lightweight, zero-GPU \emph{asymmetric} sliding-window adaptive conformal inference (ASW-ACI) directly to campus bus ETAs, explicitly scoring PICP, MPIW, Winkler penalty, and early-arrival missed-bus risk.
+
+\subsection{Passenger Demand, Occupancy, and Behavioral Routing}
+Modern ridership predictors rely heavily on smart-card or APC streams: Zhou et al.\ apply dynamic GNNs with noise filtering~\cite{zhou2026noiserobust} and graph transfer learning across Montreal and Ames~\cite{zhou2026transfer}, though~\cite{zhou2026noiserobust} treats sudden event-driven ridership surges as ``Noise~2'' and discards them prior to evaluation. Joy et al.~\cite{joy2026atobs} train CatBoost for occupancy without disclosing dataset size or measurement units. Hardware-light alternatives include implicit smartphone--bus BLE/GPS boarding detection~\cite{servizi2026scalable} (limited in its tensor design to 3 simultaneous buses), prospect-theoretic wait-sensitive routing~\cite{wang2026drt}, and passenger intent platforms~\cite{bharathi2026navibus} (whose dataset and protocol are omitted). SCMTS exploits live pre-trip app requests as an explicit leading indicator in smart-card-free campuses, empirically quantifies wait-induced rider balking, and proves robustness under up to 30\% missed-tap label noise.
+
+\subsection{Smart Campus and Urban Traffic Digital Twins}
+Xu et al.~\cite{xu2026fudan} deploy a 5-layer campus digital twin at Fudan University but require an NVIDIA RTX~4090 cloud pixel-streaming server and omit algorithmic transparency. Afonso et al.~\cite{afonso2026markov} simulate 20{,}000 campus agents via goal-directed Markov mobility without transit integration. In urban corridors, Alvi et al.~\cite{alvi2026predictive} couple a predictive Bi-LSTM twin with what-if rerouting---notably observing a $+61.79\%$ MAE spike under $+20\%$ traffic surges without any uncertainty bounds or fallback gate---while Yousefzadeh et al.~\cite{yousefzadeh2025tgdt} train temporal graph twins strictly on SUMO simulations and Lalaguna et al.~\cite{lalaguna2026v2x} evaluate V2X bus signal priority over a single dry day. SCMTS delivers a client-side MapLibre 3D campus digital twin that runs smoothly on consumer smartphones without GPU servers, auto-calibrates route physics from live geofenced arrivals, and pairs what-if disruption stress-testing with an online Trust Gate.
+
+\begin{table*}[t]
+\centering
+\caption{Capability Matrix Comparing 29 Verified IEEE Literature Tracks (2023--2026) Against SCMTS}
+\label{tab:lit_matrix}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Literature Track (Verified IEEE Refs.)} & \textbf{Zero-HW} & \textbf{Chrono.} & \textbf{Adaptive} & \textbf{Online} & \textbf{Card-Free} & \textbf{Polyline} & \textbf{Auto-Cal.} \\
+ & \textbf{GPS/App} & \textbf{ETA Eval} & \textbf{Conf. UQ} & \textbf{Trust Gate} & \textbf{Demand} & \textbf{Door-to-Door} & \textbf{3D Twin} \\
+\midrule
+Campus Tracking Apps~\cite{viswanathan2025campus,swathika2026campus,adam2026iot,thothong2025shuttle,sulaiman2025onboard,raghavi2025lora,himanshu2025hybrid,sandhiya2025college} & Partial & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ \\
+Bus ETA Prediction~\cite{kumar2025review,horn2025benchmark,mansurova2025lightweight,tang2025dualstream,nandhini2026ensemble,narayanan2026multimodal} & $\times$ & Partial & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ \\
+UQ \& Conformal TS~\cite{xu2023conformal,ma2024metastnet,filom2024uq,liu2023privacy} & -- & Partial & \checkmark~\cite{xu2023conformal,ma2024metastnet} & $\times$ & $\times$ & $\times$ & $\times$ \\
+Demand / Occupancy / DRT~\cite{zhou2026transfer,zhou2026noiserobust,servizi2026scalable,joy2026atobs,wang2026drt,bharathi2026navibus} & Partial~\cite{servizi2026scalable} & Partial & $\times$ & $\times$ & Partial & Partial~\cite{wang2026drt} & $\times$ \\
+Campus \& Traffic Twins~\cite{xu2026fudan,alvi2026predictive,afonso2026markov,yousefzadeh2025tgdt,lalaguna2026v2x} & $\times$ & Partial & $\times$ & $\times$ & $\times$ & $\times$ & Partial \\
+\midrule
+\textbf{SCMTS (Proposed Platform)} & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+\section{SCMTS Architecture and Methodology}
+% ============================================================================
+\subsection{Zero-Hardware End-to-End Platform Architecture}
+SCMTS is engineered as a unified, single-binary Go backend serving REST APIs, bidirectional WebSockets (\texttt{/ws/buses} for student/admin live state and \texttt{/ws/driver} for low-latency driver GPS ingestion), and a static mobile-first React/Capacitor Progressive Web App (PWA) backed by MySQL~8.4 and Caddy automatic TLS. Rather than installing ESP32 or RFID boxes on campus shuttles, each driver runs the mobile Driver Cockpit, which streams GPS fixes, active status (\texttt{active}, \texttt{delayed}, \texttt{out\_of\_service}), and one-tap coarse passenger load counts.
+
+On every incoming GPS update, the backend performs two real-time operations:
+\begin{enumerate}
+    \item \textbf{Geofenced Stop-Arrival and Dwell Extraction:} When a shuttle enters a stop geofence (radius $R_g = 45$~m), the backend logs an arrival timestamp in \texttt{stop\_arrivals}; upon departure, it records the realized dwell duration and updates the online ETA Trust Gate and Digital Twin calibrator.
+    \item \textbf{Polyline-Aware Door-to-Door Recommendation:} When a student selects a destination from their live GPS position, the ranking engine projects both the student and all active buses onto ordered route polylines, computes walking time $t_{\text{walk}}$ to candidate boarding stops at $1.35$~m/s, forward polyline bus distance $d_{\text{bus}}$ (handling circular loop wrap-around), predicted waiting time $\hat{t}_{\text{wait}}$, and in-vehicle ride time $\hat{t}_{\text{ride}}$, ranking candidates by total door-to-door time $T_{\text{total}} = t_{\text{walk}} + \hat{t}_{\text{wait}} + \hat{t}_{\text{ride}}$.
+\end{enumerate}
+
+\subsection{Pure-Go Ridge Residual ETA Model}
+Because campus operators lack GPU clusters and must cold-start from small datasets ($N \in [25, 500]$ trips), SCMTS models residual delay $y_i = t_{\text{actual},i} - t_{\text{rule},i}$ relative to live physics-based polyline ETA $t_{\text{rule},i}$ rather than regressing raw travel time from scratch. For a candidate trip on route $r \in \{1,\dots,R\}$, we construct a sparse feature vector $\mathbf{x} \in \mathbb{R}^{29+R}$:
+\begin{equation}
+\mathbf{x} = \big[\,1,\; \mathbb{I}_{\text{delayed}},\; \mathbb{I}_{\text{weekend}},\; \tfrac{p}{50},\; \mathbb{I}_{p\ge 0},\; \mathbf{e}_{\text{hour}}^{(24)},\; \mathbf{e}_{\text{route}}^{(R)}\,\big]^\top,
+\label{eq:features}
+\end{equation}
+where $p$ is the driver-logged occupancy count (with an explicit missingness indicator $\mathbb{I}_{p\ge 0}$), $\mathbf{e}_{\text{hour}}^{(24)}$ is a 24-bin hourly one-hot vector, and $\mathbf{e}_{\text{route}}^{(R)}$ is a route indicator. Weights $\mathbf{w}$ are solved in closed form via regularized normal equations using pure-Go Gaussian elimination with partial pivoting:
+\begin{equation}
+\big(\mathbf{X}^\top \mathbf{X} + \lambda \tilde{\mathbf{I}}\big)\mathbf{w} = \mathbf{X}^\top \mathbf{y},
+\label{eq:ridge}
+\end{equation}
+where $\lambda = 1.0$ and $\tilde{\mathbf{I}}$ leaves the intercept $w_0$ unpenalized. Predicted delay is clamped to $[-5.0, 30.0]$~min, yielding final point ETA $\hat{t}_{\text{ETA}} = \max(0, \mathrm{round}(t_{\text{rule}} + \mathbf{w}^\top \mathbf{x}))$. Training takes $<5$~ms on a single CPU core and requires zero external ML libraries.
+
+To prevent corrupt GPS spikes or prolonged terminal layovers from distorting training (as identified by Horn et al.~\cite{horn2025benchmark}), SCMTS applies a Log-MAD filter on raw durations $d_i > 0$:
+\begin{equation}
+\big|\ln d_i - \mathrm{med}(\ln \mathbf{d})\big| \le 3 \times 1.4826 \times \mathrm{MAD}(\ln \mathbf{d}).
+\label{eq:logmad}
+\end{equation}
+
+\subsection{Asymmetric Sliding-Window Adaptive Conformal Inference (ASW-ACI)}
+Standard split conformal prediction computes a single fixed symmetric quantile $q_{1-\alpha}$ over calibration residuals $|y_i - \hat{y}_i|$. Under non-stationary campus shifts (e.g., sudden road congestion), static $q_{1-\alpha}$ violates exchangeability and suffers severe under-coverage. Furthermore, bus arrival errors are operationally asymmetric: a bus arriving \emph{earlier} than the predicted lower bound causes a missed bus (high commuter penalty), whereas late delays are right-skewed~\cite{kumar2025review,wang2026drt}.
+
+SCMTS implements \textbf{ASW-ACI}, maintaining a FIFO sliding window $\mathcal{W}_t$ of the last $W = 100$ signed residuals $r_k = y_k - \hat{y}_k$ and an adaptive miscoverage level $\alpha_t$ initialized at $\alpha = 0.10$. We allocate fraction $\beta = 0.35$ of the miscoverage budget to the early-arrival lower tail and $1 - \beta = 0.65$ to the late-arrival upper tail:
+\begin{align}
+p_{\text{low},t} &= \alpha_t \beta, \qquad p_{\text{high},t} = 1 - \alpha_t (1 - \beta), \\
+\hat{C}_t(\mathbf{x}_t) &= \big[\,\hat{y}_t + Q_{p_{\text{low},t}}(\mathcal{W}_t),\;\; \hat{y}_t + Q_{p_{\text{high},t}}(\mathcal{W}_t)\,\big],
+\label{eq:asw_bounds}
+\end{align}
+where $Q_p(\mathcal{W}_t)$ is the empirical $p$-quantile of signed residuals in $\mathcal{W}_t$. After observing realized arrival $y_t$, we compute the miscoverage indicator $m_t = \mathbb{I}[y_t \notin \hat{C}_t(\mathbf{x}_t)]$ and update $\alpha_t$ online:
+\begin{equation}
+\alpha_{t+1} = \mathrm{clip}\!\Big(\alpha_t + \gamma(\alpha - m_t),\; 0.01,\; 0.45\Big),
+\label{eq:asw_update}
+\end{equation}
+with adaptation rate $\gamma = 0.05$, and append $r_t = y_t - \hat{y}_t$ to $\mathcal{W}_t$. Following best practices in UQ scoring, we evaluate intervals jointly via Prediction Interval Coverage Probability (PICP), Mean Prediction Interval Width (MPIW), Early-Miss Rate ($\mathbb{P}[y_t < L_t]$), and the proper Winkler Penalty Score:
+\begin{equation}
+S_\alpha(L, U; y) = (U - L) + \frac{2}{\alpha}(L - y)\mathbb{I}_{y < L} + \frac{2}{\alpha}(y - U)\mathbb{I}_{y > U}.
+\label{eq:winkler}
+\end{equation}
+
+\subsection{Online Per-Route EWMA Trust Gate}
+Even an adaptive interval cannot prevent a stale offline point model from displaying a wildly optimistic ETA during an abrupt campus road blockage. SCMTS wraps ML inference in a per-route \textbf{Trust Gate} that tracks exponentially weighted moving averages of absolute errors for both ML ($e_{\text{ML}}^{(t)} = |y_t - \hat{y}_{\text{ML},t}|$) and live rule-based physics ($e_{\text{rule}}^{(t)} = |y_t - \hat{y}_{\text{rule},t}|$):
+\begin{align}
+E_{\text{ML}}^{(t)} &= \alpha_g e_{\text{ML}}^{(t)} + (1 - \alpha_g) E_{\text{ML}}^{(t-1)}, \\
+E_{\text{rule}}^{(t)} &= \alpha_g e_{\text{rule}}^{(t)} + (1 - \alpha_g) E_{\text{rule}}^{(t-1)}.
+\label{eq:ewma}
+\end{align}
+After $N_{\min}$ observations on route $r$, the gate applies hysteresis margin $\delta$: if ML is active and $E_{\text{ML}}^{(t)} > (1+\delta) E_{\text{rule}}^{(t)}$, the route automatically falls back to live physics; once in fallback, ML is re-enabled only when $E_{\text{ML}}^{(t)} < (1-\delta) E_{\text{rule}}^{(t)}$. In stress testing we use $\alpha_g = 0.25, \delta = 0.03, N_{\min} = 4$ (production default $\alpha_g = 0.15, \delta = 0.05, N_{\min} = 5$). All fallback events and oracle-alignment rates are exposed live on the Admin Trust Gate console.
+
+\subsection{Smart-Card-Free Pre-Trip Intent Demand Forecasting}
+Without smart-card validators, SCMTS treats anonymized student route-search queries (``Find my bus'' intents) as a leading demand proxy. For each 15-minute bucket $b$ indexed by \texttt{(route, is\_weekend, hour)}, we estimate realized boardings $\hat{D}_b$ by blending the chronological historical mean $\bar{D}_{\text{hist}}(b)$ with trailing 15-minute app intent count $I_b$ via regularized 2-parameter OLS:
+\begin{equation}
+\hat{D}_b = \max\!\big(0,\; w_0 \bar{D}_{\text{hist}}(b) + w_1 I_b\big).
+\label{eq:demand}
+\end{equation}
+Because campus commuters do not tap a card on exit and may abandon a queue if predicted wait times grow long, SCMTS further tracks (1) empirical wait-induced balking curves across four ETA buckets (0--3, 4--6, 7--10, and 11+~min), and (2) a 20-trial Monte Carlo label-noise audit randomly dropping $p_{\text{drop}} \in \{0\%, 5\%, 10\%, 20\%, 30\%\}$ of tap confirmations.
+
+\subsection{Auto-Calibrating 3D Campus Digital Twin}
+SCMTS renders extruded 3D VIT campus buildings, landmarks, road corridors, and live shuttle trajectories natively in the browser via MapLibre GL~JS without GPU pixel-streaming servers. The backend twin simulator consumes realized inter-stop speeds and dwell durations directly from \texttt{stop\_arrivals} (falling back safely to calibrated defaults when a route has $<3$ recent geofence traversals) and enables administrators to run interactive what-if scenarios: shuttle breakdowns, demand multipliers ($1.0\times$--$2.5\times$ exam rush), corridor delay injections, and extra-bus dispatch rebalancing.
+
+% ============================================================================
+\section{Experimental Setup and Phase 9 Results}
+% ============================================================================
+\subsection{Dual-Dataset Chronological Evaluation Protocol}
+To address G4 and prevent both synthetic-only bias and temporal data leakage, we run our reproducible Go benchmark suite (\texttt{backend/cmd/phase9bench}) on two distinct chronologically ordered datasets:
+\begin{itemize}
+    \item \textbf{Dataset A (VIT Vellore 6-Route Campus Benchmark):} $N = 2{,}000$ chronologically ordered trips across 6 VIT shuttle routes generated with realistic peak-hour congestion, occupancy-coupled dwells, and route heterogeneity, plus $600$ chronological 15-minute demand buckets.
+    \item \textbf{Dataset B (Zenodo~15839004 Real Dutch AVL):} Real-world European public bus telemetry streamed from the public KV6/KV7-8 benchmark of Horn et al.~\cite{horn2025benchmark} (municipality \texttt{GM0059}, operator QBUZZ; 12{,}000 raw segments aggregated into $1{,}492$ chronological bus trips). Applying the Log-MAD filter~\eqref{eq:logmad} removes $100$ extreme outlier trips (6.7\%), yielding $N = 1{,}392$ clean real-world trips.
+\end{itemize}
+All evaluations strictly preserve time order: an 80/20 chronological holdout split ($n_{\text{test}}=400$ on VIT; $n_{\text{test}}=279$ on Zenodo) and a 5-split expanding-window Time-Series Split (TSS) reporting MAE, RMSE, P90 error, and scale-free Mean Absolute Scaled Error (MASE) relative to the naive previous-trip predictor.
+
+\subsection{Baseline-First ETA Accuracy and Expanding TSS}
+Table~\ref{tab:eta_protocol} summarizes chronological ETA performance across four models: rule-based physics ($B_0$), historical mean by \texttt{(route, weekend, hour)} ($B_1$), distance-weighted $k$-NN ($M_2, k=15$), and SCMTS Ridge+Conformal ($M_1, \lambda=1.0$).
+
+\begin{table}[t]
+\centering
+\caption{Chronological 80/20 Holdout and 5-Split Expanding TSS ETA Results (Minutes)}
+\label{tab:eta_protocol}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Model} & \textbf{MAE} & \textbf{RMSE} & \textbf{P90} & \textbf{5-TSS MAE (MASE)} \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{VIT Vellore\\($n_{\text{test}}=400$)}}
+ & $B_0$ Rule-Based & 3.044 & 3.859 & 6.419 & 3.132 (--) \\
+ & $B_1$ Hist-Mean & 1.535 & 1.922 & 3.176 & 1.712 (--) \\
+ & $M_2$ Weighted $k$-NN & 1.389 & 1.758 & 2.860 & -- \\
+ & \textbf{$M_1$ Ridge+CP} & \textbf{1.203} & \textbf{1.501} & \textbf{2.483} & \textbf{1.261 (0.371)} \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{Zenodo AVL\\($n_{\text{test}}=279$)}}
+ & $B_0$ Rule-Based & 0.814 & 1.023 & 1.670 & 0.820 (--) \\
+ & $B_1$ Hist-Mean & \textbf{0.779} & \textbf{1.003} & \textbf{1.630} & 0.802 (--) \\
+ & $M_2$ Weighted $k$-NN & 0.815 & 1.041 & 1.739 & -- \\
+ & \textbf{$M_1$ Ridge+CP} & 0.782 & 1.004 & 1.642 & \textbf{0.785 (0.797)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On VIT Vellore, $M_1$ cuts holdout MAE by \textbf{60.5\%} over $B_0$ (3.044 to 1.203~min), beats $B_1$ by 21.6\%, and achieves a 5-split expanding TSS MAE of 1.261~min ($\text{MASE}=0.371$). On real-world Zenodo Dutch AVL---where scheduled timetables are tightly maintained so baseline errors are already sub-minute---$M_1$ achieves the lowest 5-split expanding TSS MAE (\textbf{0.785~min}, $\text{MASE}=0.797$, RMSE 1.014~min), outperforming $B_0$ (0.820), $B_1$ (0.802), and $M_2$ (0.815), while matching $B_1$ within 0.003~min on the final holdout fold.
+
+\subsection{Adaptive Conformal Uncertainty Under Distribution Shift}
+To evaluate G2, we compare Static Symmetric Split-CP against ASW-ACI under both stationary test conditions and an injected $+3.0$~min corridor shift beginning one-third into the test stream (mirroring~\cite{xu2023conformal}). Table~\ref{tab:conformal} and Fig.~\ref{fig:conformal} show the decisive advantage of online adaptation.
+
+\begin{table}[t]
+\centering
+\caption{Static Split-CP vs.\ ASW-ACI (Target 90\% Coverage, $\alpha=0.10$)}
+\label{tab:conformal}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Regime (Dataset)} & \textbf{Method} & \textbf{PICP} & \textbf{MPIW} & \textbf{Winkler} & \textbf{Early} \\
+ & & \textbf{(\%)} & \textbf{(min)} & \textbf{Score} & \textbf{Miss (\%)} \\
+\midrule
+Stationary (VIT) & Static Split-CP & 91.8 & 5.21 & 6.254 & 4.8 \\
+Stationary (VIT) & ASW-ACI & 89.5 & 5.31 & 6.815 & \textbf{4.0} \\
+\textbf{Shift +3m (VIT)} & Static Split-CP & 58.3 & 5.21 & 16.673 & 1.5 \\
+\textbf{Shift +3m (VIT)} & \textbf{ASW-ACI} & \textbf{89.0} & 6.00 & \textbf{7.558} & 3.5 \\
+\midrule
+Stationary (Zenodo) & Static Split-CP & 92.5 & 3.70 & 4.387 & 0.7 \\
+Stationary (Zenodo) & \textbf{ASW-ACI} & \textbf{90.3} & \textbf{3.22} & \textbf{4.279} & 3.6 \\
+\textbf{Shift +3m (Zenodo)} & Static Split-CP & 35.8 & 3.70 & 20.399 & 0.4 \\
+\textbf{Shift +3m (Zenodo)} & \textbf{ASW-ACI} & \textbf{89.2} & 4.05 & \textbf{5.384} & 2.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig1_conformal_shift.pdf}
+\caption{Empirical 90\% prediction-interval coverage (PICP) and Winkler penalty score across stationary and $+3.0$~min corridor-shift regimes on both VIT Vellore and real-world Zenodo~15839004 Dutch AVL bus trips. Static Split-CP collapses to 58.3\% (VIT) and 35.8\% (Zenodo) under shift, whereas ASW-ACI recovers nominal coverage ($\approx 89\%$) and cuts Winkler penalty by 54.7\% and 73.6\%.}
+\label{fig:conformal}
+\end{figure*}
+
+Under stationary Zenodo AVL traffic, ASW-ACI is actually \textbf{13.0\% sharper} than Static Split-CP (MPIW 3.22 vs.\ 3.70~min) while hitting exact nominal coverage (90.3\%). Under the $+3.0$~min corridor shift, Static Split-CP fails catastrophically---coverage plummets to 58.3\% on VIT and 35.8\% on Zenodo---while ASW-ACI rapidly re-centers and maintains \textbf{89.0\%} (VIT) and \textbf{89.2\%} (Zenodo) coverage, slashing the Winkler penalty score by \textbf{54.7\%} (16.673 to 7.558) and \textbf{73.6\%} (20.399 to 5.384), while keeping early-arrival bus-miss risk below 4.0\% across every regime.
+
+\subsection{Online EWMA Trust Gate Disruption Stress-Test}
+To validate G3, we stress-test the per-route EWMA Trust Gate across three regimes (motivated by the $+20\%$ surge stress-test in~\cite{alvi2026predictive}): (1) Nominal (0\% shift), (2) Traffic Surge ($+20\%$ delay amplification plus $+2.5$~min slowdown visible to live GPS velocity), and (3) Severe Corridor Disruption ($+4.5$~min blockage observed by live GPS while static ML remains stale). Table~\ref{tab:trust_gate} and Fig.~\ref{fig:trust_gate} present the results.
+
+\begin{table}[t]
+\centering
+\caption{Online EWMA Trust Gate Disruption Stress-Test (MAE in Minutes)}
+\label{tab:trust_gate}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Scenario} & \textbf{$B_0$ Rule} & \textbf{Ungated ML} & \textbf{Trust-Gated} & \textbf{Err. Cap} \\
+\midrule
+\multirow{3}{*}{VIT}
+ & Nominal (0\%) & 3.044 & \textbf{1.203} & 1.210 & $-0.6\%$ \\
+ & Surge (+20\%) & 3.489 & \textbf{2.594} & 2.601 & $-0.3\%$ \\
+ & \textbf{Disruption (+4.5m)} & 3.044 & 3.681 & \textbf{2.567} & \textbf{$+$30.3\%} \\
+\midrule
+\multirow{3}{*}{Zenodo}
+ & Nominal (0\%) & 0.814 & \textbf{0.782} & 0.788 & $-0.8\%$ \\
+ & \textbf{Surge (+20\%)} & 0.936 & 2.135 & \textbf{0.941} & \textbf{$+$55.9\%} \\
+ & \textbf{Disruption (+4.5m)} & 0.814 & 3.653 & \textbf{0.827} & \textbf{$+$77.4\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig2_trust_gate.pdf}
+\caption{Online EWMA Trust Gate disruption stress-test on VIT Vellore and Zenodo~15839004. During nominal operation, gating overhead is negligible ($<0.007$~min). When sudden corridor shocks render offline ML stale, the Trust Gate automatically falls back to live physics, capping test MAE by 30.3\% on VIT and up to 77.4\% on Zenodo AVL.}
+\label{fig:trust_gate}
+\end{figure*}
+
+During nominal traffic, the Trust Gate incurs negligible overhead ($0.007$~min on VIT, $0.006$~min on Zenodo). Under severe $+4.5$~min disruption, ungated ML deteriorates sharply (3.681~min on VIT; 3.653~min on Zenodo), whereas the Trust Gate detects the elevated EWMA residual within a handful of trips (triggering 61.5\% and 89.2\% fallback rates) and caps MAE at \textbf{2.567~min} (\textbf{$-$30.3\%} error on VIT) and \textbf{0.827~min} (\textbf{$-$77.4\%} error on Zenodo; \textbf{$-$55.9\%} even under $+20\%$ traffic surge).
+
+\subsection{Cold-Start Sample-Efficiency Learning Curves}
+To verify deployability on newly onboarded campuses without years of historical logs (G4), Fig.~\ref{fig:learning_curve} traces chronological test MAE as training size grows from $N=25$ to $N=1{,}500$ trips. On VIT, Ridge+CP already beats $B_0$ (3.044~min) and $B_1$ (2.388~min) at just \textbf{$N=25$ trips} (1.845~min), converging near its asymptote by $N=500$ (1.217~min). On real-world Zenodo AVL, where $B_0$ is already strong (0.814~min), Ridge+CP steadily improves from 0.890~min ($N=25$) to cross $B_0$ cleanly at \textbf{$N=500$ trips} (0.792~min) and reaches 0.783~min at $N=1{,}000$, demonstrating reliable small-data efficiency without GPU training.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig3_learning_curve.pdf}
+\caption{Cold-start learning curves across chronological training sizes $N \in [25, 1{,}500]$. $M_1$ Ridge+CP outperforms rule-based physics immediately at $N=25$ on VIT and crosses the tight sub-minute Dutch AVL baseline at $N=500$, outperforming weighted $k$-NN across all high-sample regimes.}
+\label{fig:learning_curve}
+\end{figure*}
+
+\subsection{Smart-Card-Free Demand, Balking, and Label-Noise Audit}
+Evaluating G5 across $600$ chronological 15-minute buckets ($120$ held-out test buckets; Table~\ref{tab:demand} and Fig.~\ref{fig:demand}), adding live pre-trip app intent reduces demand MAE from 2.608 to \textbf{1.689~riders} (\textbf{$+$35.25\%} improvement, overall intent-to-boarding conversion 61.3\%). Stratifying by predicted wait time reveals steep empirical wait-induced balking: conversion drops monotonically from \textbf{86.5\%} (677/783) at 0--3~min waits to \textbf{75.7\%} (1{,}179/1{,}558) at 4--6~min, \textbf{61.5\%} (1{,}174/1{,}910) at 7--10~min, and \textbf{42.5\%} (713/1{,}676) beyond 11~min---directly quantifying why inaccurate or slow dispatch hemorrhages campus ridership. Finally, our 20-trial Monte Carlo missed-tap audit confirms graceful degradation: even when \textbf{30\%} of boarding confirmations are randomly dropped, intent augmentation still beats the history-only baseline by \textbf{$+$21.93\%} (2.151 vs.\ 2.755~riders MAE).
+
+\begin{table}[t]
+\centering
+\caption{Demand Ablation, Wait Balking, and 20-Trial Label-Noise Audit}
+\label{tab:demand}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+\textbf{Missed-Tap Noise} & \textbf{Hist-Only MAE} & \textbf{With-Intent MAE} & \textbf{Gain (\%)} \\
+\midrule
+0\% (Clean) & 2.608 & \textbf{1.689} & $+$35.25\% \\
+5\% Drop & 2.542 & \textbf{1.674} & $+$34.16\% \\
+10\% Drop & 2.511 & \textbf{1.702} & $+$32.20\% \\
+20\% Drop & 2.561 & \textbf{1.876} & $+$26.76\% \\
+30\% Drop & 2.755 & \textbf{2.151} & $+$21.93\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig4_demand_noise_balking.pdf}
+\caption{Smart-card-free campus demand evaluation: (a) 20-trial Monte Carlo missed-tap label-noise audit confirming $+$21.9\% to $+$35.2\% MAE gain over history-only forecasting; (b) empirical intent-to-boarding conversion across predicted wait-time buckets revealing pronounced student balking beyond 10~minutes.}
+\label{fig:demand}
+\end{figure*}
+
+% ============================================================================
+\section{Discussion, Limitations, and Future Work}
+% ============================================================================
+\textbf{Operational Efficiency:} The entire production SCMTS stack (Go API/WebSocket server, MySQL~8.4, Caddy TLS, and Capacitor/PWA frontend) runs continuously on a single modest cloud VM without GPU acceleration. Ridge retraining completes in milliseconds, ASW-ACI updates in $O(W \log W)$ per arrival ($W=100$), and the 3D campus digital twin renders client-side in WebGL, eliminating the RTX~4090 cloud-rendering bottleneck of~\cite{xu2026fudan}.
+
+\textbf{Honest Limitations:} While Dataset~B validates our ETA, ASW-ACI, Log-MAD, and Trust Gate algorithms on real-world European AVL logs from Horn et al.~\cite{horn2025benchmark}, Dataset~A (VIT Vellore 6-route and demand buckets) uses a calibrated generative campus simulator pending institutional approval for a multi-week live driver pilot at VIT. Additionally, coarse driver passenger-load taps can lag during peak boarding rushes.
+
+\textbf{Future Work:} Three high-impact extensions naturally build on SCMTS: (1) executing a 4-week live field trial on VIT Vellore shuttles to collect ground-truth boarding counts and field-validate the auto-calibrating twin; (2) incorporating smartphone--bus implicit BLE/GPS boarding detection inspired by~\cite{servizi2026scalable} to reduce manual tap friction; and (3) applying differential privacy ($\epsilon$-geo-indistinguishability~\cite{liu2023privacy}) to student search queries before aggregating hotspot demand maps.
+
+% ============================================================================
+\section{Conclusion}
+% ============================================================================
+We presented SCMTS, a zero-hardware, uncertainty-aware smart campus mobility platform designed directly around seven gaps identified across 29 recent IEEE publications. By combining smartphone-geofenced telemetry, pure-Go Ridge residual modeling, Asymmetric Sliding-Window Adaptive Conformal Inference, an online EWMA Trust Gate, smart-card-free pre-trip intent forecasting, polyline door-to-door ranking, and a self-calibrating browser 3D digital twin, SCMTS bridges the divide between academic transit ML and deployable campus operations. Chronological experiments across VIT Vellore and real-world Zenodo~15839004 Dutch AVL trips confirm strong point accuracy, resilient 90\% conformal coverage under distribution shift ($-54.7\%$ to $-73.6\%$ Winkler penalty), automatic disruption error capping ($-30.3\%$ to $-77.4\%$ MAE), and noise-tolerant demand forecasting ($+21.9\%$ to $+35.3\%$ MAE gain).
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
