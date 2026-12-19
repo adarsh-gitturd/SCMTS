@@ -97,9 +97,12 @@ export default function LoginPage() {
         </header>
 
         <section className="landing-min__stage" aria-label="Enter SCMTS">
-          <h1 className="landing-min__title">
-            VIT <em>Transit</em>
-          </h1>
+          <div className="landing-min__heading">
+            <h1 className="landing-min__title">
+              VIT <em>Transit</em>
+            </h1>
+            <span className="landing-min__rule" aria-hidden="true" />
+          </div>
 
           <div className="landing-min__actions">
             <button
@@ -108,8 +111,21 @@ export default function LoginPage() {
               onClick={() => handleGuestLogin('student')}
               disabled={busy}
             >
-              <span>{guestRole === 'student' ? 'Opening…' : 'Student Map'}</span>
-              <span aria-hidden="true">→</span>
+              <span className="landing-min__cta-left">
+                <svg className="landing-min__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M10 2.5a5.25 5.25 0 0 0-5.25 5.25c0 3.94 5.25 9.75 5.25 9.75s5.25-5.81 5.25-9.75A5.25 5.25 0 0 0 10 2.5Z"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="10" cy="7.75" r="1.8" fill="currentColor" />
+                </svg>
+                <span>{guestRole === 'student' ? 'Opening…' : 'Student Map'}</span>
+              </span>
+              <span className="landing-min__cta-arrow" aria-hidden="true">
+                →
+              </span>
             </button>
 
             <div className="landing-min__roles" role="group" aria-label="Other modes">
@@ -119,7 +135,11 @@ export default function LoginPage() {
                 onClick={() => handleGuestLogin('driver')}
                 disabled={busy}
               >
-                {guestRole === 'driver' ? 'Opening…' : 'Driver'}
+                <svg className="landing-min__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="3" y="4" width="14" height="10" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
+                  <path d="M3 9.5h14M6.5 14v2M13.5 14v2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                </svg>
+                <span>{guestRole === 'driver' ? 'Opening…' : 'Driver'}</span>
               </button>
               <button
                 type="button"
@@ -127,7 +147,16 @@ export default function LoginPage() {
                 onClick={() => handleGuestLogin('admin')}
                 disabled={busy}
               >
-                {guestRole === 'admin' ? 'Opening…' : 'Admin'}
+                <svg className="landing-min__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M10 2.5 16.5 6.2v7.6L10 17.5 3.5 13.8V6.2L10 2.5Z"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinejoin="round"
+                  />
+                  <path d="M10 10v7.5M10 10 16.5 6.2M10 10 3.5 6.2" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+                <span>{guestRole === 'admin' ? 'Opening…' : 'Admin'}</span>
               </button>
             </div>
 
@@ -146,7 +175,8 @@ export default function LoginPage() {
                 setStaffOpen((o) => !o)
               }}
             >
-              {staffOpen ? 'Close sign in' : 'Sign in'}
+              <span>{staffOpen ? 'Close' : 'Sign in'}</span>
+              <span aria-hidden="true">{staffOpen ? '×' : '↗'}</span>
             </button>
 
             {staffOpen && (

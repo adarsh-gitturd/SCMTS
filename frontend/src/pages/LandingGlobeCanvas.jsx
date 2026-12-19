@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
+import { hapticTap } from '../mobile/nativeBridge.js'
 
-// Rich 60fps 3D Transit Globe + Theme-Specific Ambient Animations.
-// Zero external dependencies; adapts seamlessly to all 6 UI themes.
+// Interactive 60fps 3D Transit Globe + Theme-Specific Ambient Animations.
+// Supports drag-to-rotate with inertial momentum and tap-to-spark/ripple effects.
 const THEME_PALETTE = {
   coastal: { dot: '20, 24, 32', line: '29, 78, 216', accent: '#1d4ed8', secondary: '#d94826', mote: '29, 78, 216' },
   greenery: { dot: '16, 36, 24', line: '45, 106, 79', accent: '#2d6a4f', secondary: '#c96a2b', mote: '45, 106, 79' },
@@ -11,7 +12,6 @@ const THEME_PALETTE = {
   wooden: { dot: '43, 30, 22', line: '154, 85, 40', accent: '#9a5528', secondary: '#2c6e58', mote: '154, 85, 40' },
 }
 
-// 260 evenly distributed Fibonacci-sphere points
 const SPHERE_POINTS = (() => {
   const n = 260
   const pts = []
@@ -25,7 +25,6 @@ const SPHERE_POINTS = (() => {
   return pts
 })()
 
-// 6 campus hub nodes on the globe connected by elevated 3D geodesic transit arcs
 const HUBS = [
   [0.72, 0.28, 0.63],
   [-0.58, 0.48, 0.65],
@@ -47,14 +46,12 @@ const ARCS = [
   { from: 4, to: 3, speed: 0.21, phase: 0.8, alt: 0.29, primary: false },
 ]
 
-// 3 inclined orbital rings
 const ORBITS = [
   { r: 1.24, tiltX: 0.44, tiltZ: -0.26, speed: 0.36, phase: 0.2, primary: true },
   { r: 1.4, tiltX: -0.56, tiltZ: 0.34, speed: -0.25, phase: 2.3, primary: false },
   { r: 1.13, tiltX: 0.88, tiltZ: 0.16, speed: 0.3, phase: 4.2, primary: true },
 ]
 
-// Deterministic ambient particles for theme-specific living backgrounds
 const AMBIENT_SEEDS = Array.from({ length: 56 }, (_, i) => {
   const s1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453
   const s2 = Math.sin(i * 78.233 + 4.56) * 43758.5453
@@ -93,7 +90,6 @@ function orbitPoint(angle, r, tiltX, tiltZ) {
   return [x * cz - y1 * sz, x * sz + y1 * cz, z1]
 }
 
-// Spherical linear interpolation with radial lift for 3D geodesic transit arcs
 function arcPoint(p0, p1, t, lift) {
   const x = p0[0] * (1 - t) + p1[0] * t
   const y = p0[1] * (1 - t) + p1[1] * t
@@ -103,10 +99,8 @@ function arcPoint(p0, p1, t, lift) {
   return [(x / len) * r, (y / len) * r, (z / len) * r]
 }
 
-// Draw theme-specific living ambient backdrop behind the 3D globe
 function drawThemeAmbient(ctx, theme, pal, w, h, cx, cy, radius, t) {
   if (theme === 'space') {
-    // Twinkling starfield + subtle periodic shooting star
     for (const st of AMBIENT_SEEDS) {
       const tw = 0.22 + 0.65 * (0.5 + 0.5 * Math.sin(t * (1.2 + st.speed * 40) + st.phase))
       ctx.beginPath()
@@ -133,9 +127,8 @@ function drawThemeAmbient(ctx, theme, pal, w, h, cx, cy, radius, t) {
   }
 
   if (theme === 'greenery' || theme === 'grass') {
-    // Gentle rising botanical motes / meadow wind streams
     for (const m of AMBIENT_SEEDS.slice(0, 34)) {
-      const y = ((m.y - t * m.speed * 0.9) % 1 + 1) % 1
+      const y = (((m.y - t * m.speed * 0.9) % 1) + 1) % 1
       const sway = Math.sin(t * 0.9 + m.phase) * 18
       const x = (m.x * w + sway + w) % w
       const py = y * h
@@ -152,7 +145,6 @@ function drawThemeAmbient(ctx, theme, pal, w, h, cx, cy, radius, t) {
   }
 
   if (theme === 'scenery') {
-    // Soft undulating scenic horizon contour waves
     for (let layer = 0; layer < 3; layer += 1) {
       ctx.beginPath()
       const baseY = h * (0.72 + layer * 0.08)
@@ -172,7 +164,6 @@ function drawThemeAmbient(ctx, theme, pal, w, h, cx, cy, radius, t) {
   }
 
   if (theme === 'wooden') {
-    // Warm concentric organic timber rings gently breathing around the globe
     for (let ring = 0; ring < 5; ring += 1) {
       const r = radius * (1.52 + ring * 0.28) + Math.sin(t * 0.6 + ring) * 4
       ctx.beginPath()
@@ -184,9 +175,8 @@ function drawThemeAmbient(ctx, theme, pal, w, h, cx, cy, radius, t) {
     return
   }
 
-  // Classic (coastal): Expanding radar / transit telemetry ripples from globe center
   for (let i = 0; i < 3; i += 1) {
-    const p = ((t * 0.18 + i / 3) % 1)
+    const p = (t * 0.18 + i / 3) % 1
     const r = radius * (1.02 + p * 0.85)
     ctx.beginPath()
     ctx.arc(cx, cy, r, 0, Math.PI * 2)
@@ -215,10 +205,23 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
     let width = 0
     let height = 0
     let dpr = 1
-    let pointerX = 0
-    let pointerY = 0
-    let smoothPX = 0
-    let smoothPY = 0
+
+    // Interactive rotation state (drag + inertial momentum)
+    let userRotY = 0
+    let userRotX = 0
+    let velY = 0
+    let velX = 0
+    let dragging = false
+    let activePointerId = null
+    let downX = 0
+    let downY = 0
+    let lastX = 0
+    let lastY = 0
+    let movedDist = 0
+
+    // Interactive tap ripples & sparks
+    const ripples = [] // { x, y, born, color }
+    const sparks = [] // { x, y, vx, vy, born, life, size, color }
 
     function resize() {
       const rect = canvas.getBoundingClientRect()
@@ -229,44 +232,117 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
       canvas.height = Math.round(height * dpr)
     }
 
+    function spawnTapEffect(x, y) {
+      const pal = THEME_PALETTE[themeRef.current] ?? THEME_PALETTE.coastal
+      const now = performance.now()
+      ripples.push({ x, y, born: now, color: pal.accent, maxR: 58 })
+      ripples.push({ x, y, born: now + 95, color: pal.secondary, maxR: 38 })
+      for (let i = 0; i < 11; i += 1) {
+        const angle = (i / 11) * Math.PI * 2 + (Math.random() - 0.5) * 0.45
+        const speed = 1.1 + Math.random() * 2.1
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          born: now,
+          life: 480 + Math.random() * 240,
+          size: 1.4 + Math.random() * 1.4,
+          color: i % 2 === 0 ? pal.accent : pal.secondary,
+        })
+      }
+      // Subtle spin impulse on tap
+      velY += 0.032
+      hapticTap('light')
+    }
+
+    function onPointerDown(e) {
+      if (e.button !== undefined && e.button !== 0) return
+      const rect = canvas.getBoundingClientRect()
+      activePointerId = e.pointerId
+      dragging = true
+      downX = e.clientX - rect.left
+      downY = e.clientY - rect.top
+      lastX = downX
+      lastY = downY
+      movedDist = 0
+      canvas.setPointerCapture?.(e.pointerId)
+    }
+
     function onPointerMove(e) {
-      if (width <= 0 || height <= 0) return
-      pointerX = (e.clientX / width - 0.5) * 0.35
-      pointerY = (e.clientY / height - 0.5) * 0.25
+      if (!dragging || e.pointerId !== activePointerId) return
+      const rect = canvas.getBoundingClientRect()
+      const x = e.clientX - rect.left
+      const y = e.clientY - rect.top
+      const dx = x - lastX
+      const dy = y - lastY
+      movedDist += Math.hypot(dx, dy)
+      lastX = x
+      lastY = y
+
+      // Subtle, tactile 1:1 drag rotation
+      const stepY = dx * 0.0068
+      const stepX = dy * 0.0052
+      userRotY += stepY
+      userRotX = Math.max(-0.95, Math.min(0.95, userRotX + stepX))
+      velY = stepY * 0.72
+      velX = stepX * 0.55
+    }
+
+    function onPointerUp(e) {
+      if (e.pointerId !== activePointerId) return
+      const rect = canvas.getBoundingClientRect()
+      const x = e.clientX - rect.left
+      const y = e.clientY - rect.top
+      dragging = false
+      activePointerId = null
+      if (movedDist < 9) {
+        spawnTapEffect(x, y)
+      }
     }
 
     resize()
     window.addEventListener('resize', resize)
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    canvas.addEventListener('pointerdown', onPointerDown)
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerup', onPointerUp)
+    canvas.addEventListener('pointercancel', onPointerUp)
 
     const start = performance.now()
 
     function render(now) {
       const t = reducedMotion ? 0 : (now - start) / 1000
-      smoothPX += (pointerX - smoothPX) * 0.045
-      smoothPY += (pointerY - smoothPY) * 0.045
+
+      // Apply smooth inertial momentum when not dragging
+      if (!dragging) {
+        userRotY += velY
+        userRotX = Math.max(-0.95, Math.min(0.95, userRotX + velX))
+        velY *= 0.94
+        velX *= 0.92
+        if (Math.abs(velY) < 0.0001) velY = 0
+        if (Math.abs(velX) < 0.0001) velX = 0
+      }
 
       const theme = themeRef.current
       const pal = THEME_PALETTE[theme] ?? THEME_PALETTE.coastal
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
 
-      // Center globe cleanly in the upper focal zone on mobile, right-center on desktop
       const wide = width >= 900
-      const cx = wide ? width * 0.63 : width * 0.5
-      const cy = wide ? height * 0.5 : Math.min(height * 0.31, 250)
+      const cx = wide ? width * 0.64 : width * 0.5
+      const cy = wide ? height * 0.5 : Math.min(height * 0.3, 240)
       const radius = wide
         ? Math.min(width * 0.23, height * 0.34, 240)
         : Math.min(width * 0.32, height * 0.175, 132)
       const fov = radius * 3.4
 
-      const rotY = t * 0.22 + smoothPX
-      const rotX = 0.26 + Math.sin(t * 0.35) * 0.06 + smoothPY
+      const rotY = t * 0.2 + userRotY
+      const rotX = 0.24 + Math.sin(t * 0.35) * 0.05 + userRotX
 
       // 0. Theme-specific living ambient animation
       drawThemeAmbient(ctx, theme, pal, width, height, cx, cy, radius, t)
 
-      // 1. Subtle meridian wireframe rings on the globe
+      // 1. Subtle meridian wireframe rings
       for (let m = 0; m < 4; m += 1) {
         const lngOffset = (m / 4) * Math.PI
         ctx.beginPath()
@@ -294,7 +370,7 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         for (let i = 0; i <= steps; i += 1) {
           const a = (i / steps) * Math.PI * 2
           const [ox, oy, oz] = orbitPoint(a, orb.r, orb.tiltX, orb.tiltZ)
-          const [rx, ry, rz] = rotatePoint(ox, oy, oz, rotY * 0.35, rotX * 0.5)
+          const [rx, ry, rz] = rotatePoint(ox, oy, oz, rotY * 0.4, rotX * 0.55)
           const scale = fov / (fov + rz * radius)
           const px = cx + rx * radius * scale
           const py = cy + ry * radius * scale
@@ -319,14 +395,13 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         ctx.fill()
       }
 
-      // 4. Elevated 3D geodesic transit arcs + traveling signal pulses
+      // 4. Elevated 3D geodesic transit arcs + traveling pulses + arrival ripples
       for (const arc of ARCS) {
         const p0 = HUBS[arc.from]
         const p1 = HUBS[arc.to]
         const color = arc.primary ? pal.accent : pal.secondary
         const segs = 28
 
-        // Subtle full arc track
         ctx.beginPath()
         for (let s = 0; s <= segs; s += 1) {
           const [ax, ay, az] = arcPoint(p0, p1, s / segs, arc.alt)
@@ -342,7 +417,6 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         ctx.lineWidth = 1.2
         ctx.stroke()
 
-        // Traveling luminous transit pulse along the geodesic arc
         const head = (t * arc.speed + arc.phase) % 1
         const tail = Math.max(0, head - 0.24)
         const pulseSegs = 12
@@ -353,7 +427,7 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
           const [a1x, a1y, a1z] = arcPoint(p0, p1, u1, arc.alt)
           const [r0x, r0y, r0z] = rotatePoint(a0x, a0y, a0z, rotY, rotX)
           const [r1x, r1y, r1z] = rotatePoint(a1x, a1y, a1z, rotY, rotX)
-          if (r1z > 0.45) continue // fade behind far side
+          if (r1z > 0.45) continue
           const s0 = fov / (fov + r0z * radius)
           const s1 = fov / (fov + r1z * radius)
           ctx.beginPath()
@@ -365,7 +439,6 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
           ctx.stroke()
         }
 
-        // Arrival ripple when pulse reaches destination hub
         if (head > 0.86) {
           const rp = (head - 0.86) / 0.14
           const [hrx, hry, hrz] = rotatePoint(p1[0], p1[1], p1[2], rotY, rotX)
@@ -382,7 +455,7 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         ctx.globalAlpha = 1
       }
 
-      // 5. Campus hub markers on front hemisphere
+      // 5. Campus hub markers
       for (const [hx, hy, hz] of HUBS) {
         const [rx, ry, rz] = rotatePoint(hx, hy, hz, rotY, rotX)
         if (rz > 0.35) continue
@@ -395,7 +468,7 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         ctx.globalAlpha = 1
       }
 
-      // 6. Orbiting satellites with tapered trails
+      // 6. Orbiting satellites
       for (const orb of ORBITS) {
         const headAngle = orb.phase + t * orb.speed
         const trailLen = 0.48
@@ -409,8 +482,8 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
           const a1 = headAngle - Math.sign(orb.speed) * trailLen * (1 - t1)
           const [x0, y0, z0] = orbitPoint(a0, orb.r, orb.tiltX, orb.tiltZ)
           const [x1, y1, z1] = orbitPoint(a1, orb.r, orb.tiltX, orb.tiltZ)
-          const [rx0, ry0, rz0] = rotatePoint(x0, y0, z0, rotY * 0.35, rotX * 0.5)
-          const [rx1, ry1, rz1] = rotatePoint(x1, y1, z1, rotY * 0.35, rotX * 0.5)
+          const [rx0, ry0, rz0] = rotatePoint(x0, y0, z0, rotY * 0.4, rotX * 0.55)
+          const [rx1, ry1, rz1] = rotatePoint(x1, y1, z1, rotY * 0.4, rotX * 0.55)
           const s0 = fov / (fov + rz0 * radius)
           const s1 = fov / (fov + rz1 * radius)
           ctx.beginPath()
@@ -423,7 +496,7 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         }
 
         const [hx, hy, hz] = orbitPoint(headAngle, orb.r, orb.tiltX, orb.tiltZ)
-        const [hrx, hry, hrz] = rotatePoint(hx, hy, hz, rotY * 0.35, rotX * 0.5)
+        const [hrx, hry, hrz] = rotatePoint(hx, hy, hz, rotY * 0.4, rotX * 0.55)
         const hs = fov / (fov + hrz * radius)
         ctx.globalAlpha = 0.95
         ctx.beginPath()
@@ -433,7 +506,48 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
         ctx.globalAlpha = 1
       }
 
-      if (!reducedMotion) {
+      // 7. Interactive tap shockwave ripples
+      for (let i = ripples.length - 1; i >= 0; i -= 1) {
+        const rp = ripples[i]
+        const age = now - rp.born
+        if (age < 0) continue
+        const p = age / 620
+        if (p >= 1) {
+          ripples.splice(i, 1)
+          continue
+        }
+        const ease = 1 - (1 - p) * (1 - p)
+        ctx.beginPath()
+        ctx.arc(rp.x, rp.y, 4 + ease * rp.maxR, 0, Math.PI * 2)
+        ctx.strokeStyle = rp.color
+        ctx.globalAlpha = (1 - p) * 0.65
+        ctx.lineWidth = 1.6 * (1 - p * 0.5)
+        ctx.stroke()
+        ctx.globalAlpha = 1
+      }
+
+      // 8. Interactive tap sparks
+      for (let i = sparks.length - 1; i >= 0; i -= 1) {
+        const sp = sparks[i]
+        const age = now - sp.born
+        const p = age / sp.life
+        if (p >= 1) {
+          sparks.splice(i, 1)
+          continue
+        }
+        sp.x += sp.vx
+        sp.y += sp.vy
+        sp.vx *= 0.94
+        sp.vy *= 0.94
+        ctx.beginPath()
+        ctx.arc(sp.x, sp.y, sp.size * (1 - p * 0.4), 0, Math.PI * 2)
+        ctx.fillStyle = sp.color
+        ctx.globalAlpha = (1 - p) * 0.9
+        ctx.fill()
+        ctx.globalAlpha = 1
+      }
+
+      if (!reducedMotion || ripples.length > 0 || sparks.length > 0 || dragging || Math.abs(velY) > 0) {
         rafId = requestAnimationFrame(render)
       }
     }
@@ -443,9 +557,12 @@ export default function LandingGlobeCanvas({ themeId = 'coastal' }) {
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener('resize', resize)
-      window.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerUp)
     }
   }, [])
 
-  return <canvas ref={canvasRef} className="landing-globe" aria-hidden="true" />
+  return <canvas ref={canvasRef} className="landing-globe landing-globe--interactive" aria-hidden="true" />
 }
