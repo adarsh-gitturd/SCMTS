@@ -16,9 +16,32 @@ import {
 const STALE_CHECK_MS = 5000
 
 const CROWDING_LABEL = {
-  low: 'Low crowding',
-  moderate: 'Moderate load',
+  low: 'Seats open',
+  moderate: 'Filling up',
   high: 'Crowded',
+}
+
+function EtaConfidenceBar({ etaMin, lowMin, highMin }) {
+  if (!Number.isInteger(lowMin) || !Number.isInteger(highMin) || highMin <= lowMin) return null
+  const scaleMax = Math.max(highMin + 2, 12)
+  const leftPct = Math.max(0, Math.min(92, (lowMin / scaleMax) * 100))
+  const widthPct = Math.max(8, Math.min(100 - leftPct, ((highMin - lowMin) / scaleMax) * 100))
+  const pointPct = Math.max(leftPct, Math.min(leftPct + widthPct, ((etaMin ?? lowMin) / scaleMax) * 100))
+
+  return (
+    <div className="advisor__conf" aria-label={`90% arrival window between ${lowMin} and ${highMin} minutes`}>
+      <div className="advisor__conf-head">
+        <span>90% arrival window</span>
+        <strong>
+          {lowMin}–{highMin} min
+        </strong>
+      </div>
+      <div className="advisor__conf-track" aria-hidden="true">
+        <span className="advisor__conf-band" style={{ left: `${leftPct}%`, width: `${widthPct}%` }} />
+        <span className="advisor__conf-dot" style={{ left: `${pointPct}%` }} />
+      </div>
+    </div>
+  )
 }
 
 // Recommended bus + alternatives for the current trip result (state.result).
@@ -72,10 +95,13 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 
               )}
               {top.crowding && (
                 <span className={`crowding-pill crowding-pill--${top.crowding}`}>
+                  <i className={`crowding-dot crowding-dot--${top.crowding}`} aria-hidden="true" />
                   {CROWDING_LABEL[top.crowding]}
                 </span>
               )}
             </div>
+
+            <EtaConfidenceBar etaMin={top.eta_minutes} lowMin={top.eta_low_min} highMin={top.eta_high_min} />
 
             <p className="advisor__board-stop">
               Board at <strong>{stopLabel(stopsById, top.board_stop_id)}</strong> · shuttle {formatDistance(top.distance_m)} away{' '}

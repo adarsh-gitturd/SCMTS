@@ -27,9 +27,11 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
+  const [staffOpen, setStaffOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [guestLoading, setGuestLoading] = useState(false)
   const [error, setError] = useState('')
+  const [guestError, setGuestError] = useState('')
   const [serverOpen, setServerOpen] = useState(false)
   const [serverInput, setServerInput] = useState(() => getCustomServerUrl())
   const [serverSaved, setServerSaved] = useState('')
@@ -41,6 +43,7 @@ export default function LoginPage() {
     if (busy) return
     hapticTap('medium')
     setError('')
+    setGuestError('')
     setLoading(true)
     try {
       await login(email.trim(), password)
@@ -55,12 +58,13 @@ export default function LoginPage() {
     if (busy) return
     hapticTap('medium')
     setError('')
+    setGuestError('')
     setGuestLoading(true)
     try {
       await loginGuest()
       // Success: RedirectIfAuthed sends the user to the student map.
     } catch (err) {
-      setError(loginErrorMessage(err))
+      setGuestError(loginErrorMessage(err))
       setGuestLoading(false)
     }
   }
@@ -88,57 +92,25 @@ export default function LoginPage() {
           <p>Live 3D shuttle tracking, AI arrival forecasts &amp; driver telemetry</p>
         </div>
 
-        <form className="login-card" onSubmit={handleSubmit}>
-          <label htmlFor="login-email">
-            Campus Email
-            <input
-              id="login-email"
-              type="email"
-              inputMode="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              autoComplete="username"
-              placeholder="you@vit.ac.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+        <div className="login-card">
+          <div className="login-student-hero">
+            <button
+              type="button"
+              className="login-submit login-submit--student"
+              onClick={handleGuestLogin}
               disabled={busy}
-            />
-          </label>
-
-          <label htmlFor="login-password">
-            Password
-            <div className="login-pass-wrap">
-              <input
-                id="login-password"
-                type={showPass ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={busy}
-              />
-              <button
-                type="button"
-                className="login-pass-toggle"
-                aria-label={showPass ? 'Hide password' : 'Show password'}
-                onClick={() => setShowPass((v) => !v)}
-              >
-                {showPass ? 'Hide' : 'Show'}
-              </button>
-            </div>
-          </label>
-
-          {error && (
-            <p className="login-error" role="alert">
-              {error}
+            >
+              {guestLoading ? 'Opening Student Map…' : 'Open Live Campus Map'}
+            </button>
+            <p className="login-guest__hint">
+              Instant student access — live 3D shuttles &amp; AI ETAs with no password needed.
             </p>
-          )}
-
-          <button type="submit" className="login-submit" disabled={busy}>
-            {loading ? 'Signing in…' : 'Sign in'}
-          </button>
+            {guestError && (
+              <p className="login-error" role="alert">
+                {guestError}
+              </p>
+            )}
+          </div>
 
           <div className="login-divider" aria-hidden="true">
             <span>or</span>
@@ -146,16 +118,74 @@ export default function LoginPage() {
 
           <button
             type="button"
-            className="login-guest"
-            onClick={handleGuestLogin}
-            disabled={busy}
+            className={`login-staff-toggle${staffOpen ? ' login-staff-toggle--open' : ''}`}
+            aria-expanded={staffOpen}
+            onClick={() => {
+              hapticTap('light')
+              setStaffOpen((o) => !o)
+            }}
           >
-            {guestLoading ? 'Opening Student Map…' : 'Continue as Student (No Login)'}
+            <span>Driver, Admin &amp; Student Sign In</span>
+            <span className="login-staff-toggle__chev" aria-hidden="true">
+              {staffOpen ? '▴' : '▾'}
+            </span>
           </button>
-          <p className="login-guest__hint">
-            Instant access to live 3D shuttles &amp; AI ETAs. Sign in above for Driver or Admin.
-          </p>
-        </form>
+
+          {staffOpen && (
+            <form className="login-staff-form" onSubmit={handleSubmit}>
+              <label htmlFor="login-email">
+                Campus Email
+                <input
+                  id="login-email"
+                  type="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="username"
+                  placeholder="you@vit.ac.in"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={busy}
+                />
+              </label>
+
+              <label htmlFor="login-password">
+                Password
+                <div className="login-pass-wrap">
+                  <input
+                    id="login-password"
+                    type={showPass ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    disabled={busy}
+                  />
+                  <button
+                    type="button"
+                    className="login-pass-toggle"
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPass((v) => !v)}
+                  >
+                    {showPass ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </label>
+
+              {error && (
+                <p className="login-error" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" className="login-submit login-submit--staff" disabled={busy}>
+                {loading ? 'Signing in…' : 'Sign in with Email'}
+              </button>
+            </form>
+          )}
+        </div>
 
         {(native || serverOpen || getCustomServerUrl() !== '') && (
           <div className="login-server">

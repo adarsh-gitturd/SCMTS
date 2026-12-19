@@ -15,12 +15,25 @@ function buttonText(state) {
   }
 }
 
-// Destination picker with 1-tap VIT quick stop chips + GPS / manual boarding stop toggle.
-export default function TripPanel({ stops, destId, onDestinationChange, originId, onOriginChange, trip }) {
+// Destination picker with 1-tap VIT quick stop chips + Repeat Last Trip + GPS / manual boarding stop toggle.
+export default function TripPanel({
+  stops,
+  destId,
+  onDestinationChange,
+  originId,
+  onOriginChange,
+  trip,
+  lastTrip = null,
+  onRepeatLastTrip = null,
+}) {
   const { state, submit, reset, retryLocation, chooseManualOrigin } = trip
   const sorted = useMemo(() => sortStopsByName(stops), [stops])
   const quickStops = useMemo(() => quickCampusStops(stops, 6), [stops])
   const byId = useMemo(() => new Map(stops.map((s) => [s.id, s])), [stops])
+
+  const lastDestStop = lastTrip && Number.isInteger(lastTrip.destId) ? (byId.get(lastTrip.destId) ?? null) : null
+  const lastOriginStop =
+    lastTrip && Number.isInteger(lastTrip.originId) ? (byId.get(lastTrip.originId) ?? null) : null
 
   const manual = state.originMode === 'manual'
   const busy = state.phase === 'locating' || state.phase === 'submitting'
@@ -62,6 +75,23 @@ export default function TripPanel({ stops, destId, onDestinationChange, originId
           {options}
         </select>
       </label>
+
+      {lastDestStop && onRepeatLastTrip && state.phase !== 'success' && (
+        <button
+          type="button"
+          className="repeat-trip-chip"
+          onClick={onRepeatLastTrip}
+          disabled={busy}
+        >
+          <span className="repeat-trip-chip__icon" aria-hidden="true">
+            ↺
+          </span>
+          <span className="repeat-trip-chip__text">
+            Repeat: {lastOriginStop ? `${lastOriginStop.name} → ` : ''}
+            <strong>{lastDestStop.name}</strong>
+          </span>
+        </button>
+      )}
 
       {quickStops.length > 0 && (
         <div className="quick-stops" role="group" aria-label="Popular campus destinations">

@@ -66,33 +66,61 @@ export default function LiveMap() {
   const [flyToUserSignal, setFlyToUserSignal] = useState(0)
   const [layers, setLayers] = useState({ buildings: true, roads: true, walkways: true })
   const [layersMenuOpen, setLayersMenuOpen] = useState(false)
+  const [desktopThemeOpen, setDesktopThemeOpen] = useState(false)
   const [sheetSnap, setSheetSnap] = useState('half')
+  const [lastTrip, setLastTrip] = useState(() => {
+    try {
+      const raw = globalThis?.localStorage?.getItem('scmts.lastTrip')
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (parsed && Number.isInteger(parsed.destId)) return parsed
+    } catch {
+      // ignore storage errors
+    }
+    return null
+  })
 
   const isStudent = user?.role === 'student'
   // Continuous live GPS blue-dot tracker as the user walks around campus.
   const { position: userLocation } = useUserLocation(true)
   // Load bus_id -> route_id mapping for all map viewers so clicking any bus highlights its route.
   const busRoutes = useBusRoutes(true)
-  const highlightedRouteId = selectedBusId !== null ? (busRoutes.get(selectedBusId) ?? null) : null
   const topBusId = trip.state.phase === 'success' ? (trip.state.result.recommendations[0]?.bus_id ?? null) : null
+  const result = trip.state.phase === 'success' ? trip.state.result : null
+  const topRec = result?.recommendations[0] ?? null
+  const highlightedRouteId =
+    selectedBusId !== null ? (busRoutes.get(selectedBusId) ?? null) : (topRec?.route_id ?? null)
 
   const stopsById = useMemo(() => new Map(stops.map((s) => [s.id, s])), [stops])
   const routeNames = useMemo(() => new Map(routes.map((r) => [r.id, r.name])), [routes])
-  const result = trip.state.phase === 'success' ? trip.state.result : null
-  const topRec = result?.recommendations[0] ?? null
   const manualOriginId = trip.state.originMode === 'manual' ? originId : null
   const reference = useMemo(
     () => nearbyReference(result, manualOriginId, stopsById),
     [result, manualOriginId, stopsById],
   )
 
-  // Auto-open sheet to 'half' whenever a fresh trip recommendation arrives
+  // Auto-open sheet to 'half' and remember the trip whenever a fresh recommendation arrives
   const activeTripId = result?.trip_id ?? null
   const [seenTripId, setSeenTripId] = useState(null)
   if (activeTripId !== seenTripId) {
     setSeenTripId(activeTripId)
-    if (activeTripId !== null) setSheetSnap('half')
+    if (activeTripId !== null) {
+      setSheetSnap('half')
+      if (destId !== null) {
+        setLastTrip({ destId, originId: manualOriginId })
+      }
+    }
   }
+
+  // Persist the most recent trip destination/origin to localStorage for 1-tap "Repeat last trip".
+  useEffect(() => {
+    if (!lastTrip) return
+    try {
+      globalThis?.localStorage?.setItem('scmts.lastTrip', JSON.stringify(lastTrip))
+    } catch {
+      // ignore storage errors
+    }
+  }, [lastTrip])
 
   // Focusing a shuttle highlights its route and collapses mobile sheet to 'peek' so it is clearly visible.
   const showBus = useCallback((busId) => {
@@ -131,8 +159,28 @@ export default function LiveMap() {
     [isStudent, changeDestination],
   )
 
-  const walkFrom = manualOriginId !== null ? (stopsById.get(manualOriginId) ?? null) : null
+  const walkFrom = useMemo(() => {
+    if (manualOriginId !== null) return stopsById.get(manualOriginId) ?? null
+    if (userLocation && Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng)) {
+      return { lat: userLocation.lat, lng: userLocation.lng }
+    }
+    return null
+  }, [manualOriginId, stopsById, userLocation])
   const walkTo = topRec ? (stopsById.get(topRec.board_stop_id) ?? null) : null
+
+  const handleRepeatLastTrip = useCallback(() => {
+    if (!lastTrip || !stopsById.has(lastTrip.destId)) return
+    hapticTap('medium')
+    setDestId(lastTrip.destId)
+    if (lastTrip.originId !== null && stopsById.has(lastTrip.originId)) {
+      setOriginId(lastTrip.originId)
+      trip.chooseManualOrigin?.()
+      trip.submit(lastTrip.destId, stopsById.get(lastTrip.originId))
+    } else {
+      trip.submit(lastTrip.destId, null)
+    }
+    setSheetSnap('half')
+  }, [lastTrip, stopsById, trip])
 
   const fleetCounts = useMemo(() => {
     let onRoute = 0
@@ -221,15 +269,57 @@ export default function LiveMap() {
           >
             Walkways
           </button>
-          <label className="desktop-theme-select" aria-label="App theme">
-            <select value={uiTheme} onChange={(e) => selectUiTheme(e.target.value)}>
-              {UI_THEMES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  Theme: {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="desktop-theme-wrap">
+            <button
+              type="button"
+              className={`layer-chip desktop-theme-btn${desktopThemeOpen ? ' layer-chip--accent' : ''}`}
+              aria-expanded={desktopThemeOpen}
+              aria-label="Choose app theme"
+              onClick={() => setDesktopThemeOpen((o) => !o)}
+            >
+              {(() => {
+                const cur = UI_THEMES.find((t) => t.id === uiTheme) ?? UI_THEMES[0]
+                return (
+                  <>
+                    <span
+                      className="theme-swatch-dot theme-swatch-dot--inline"
+                      style={{ background: `linear-gradient(135deg, ${cur.hud} 50%, ${cur.swatch} 50%)` }}
+                      aria-hidden="true"
+                    />
+                    <span>{cur.label}</span>
+                  </>
+                )
+              })()}
+            </button>
+            {desktopThemeOpen && (
+              <div className="desktop-theme-popover" role="dialog" aria-label="App theme picker">
+                <div className="mobile-theme-grid" role="group" aria-label="Choose app theme">
+                  {UI_THEMES.map((t) => {
+                    const active = uiTheme === t.id
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`theme-swatch-btn${active ? ' theme-swatch-btn--active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          selectUiTheme(t.id)
+                          setDesktopThemeOpen(false)
+                        }}
+                      >
+                        <span
+                          className="theme-swatch-dot"
+                          style={{ background: `linear-gradient(135deg, ${t.hud} 50%, ${t.swatch} 50%)` }}
+                          aria-hidden="true"
+                        />
+                        <span>{t.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
           <button type="button" className="layer-chip" onClick={() => setRecenterSignal((n) => n + 1)}>
             Recenter
           </button>
@@ -374,7 +464,7 @@ export default function LiveMap() {
                       >
                         <span
                           className="theme-swatch-dot"
-                          style={{ background: t.swatch, borderColor: t.hud }}
+                          style={{ background: `linear-gradient(135deg, ${t.hud} 50%, ${t.swatch} 50%)` }}
                           aria-hidden="true"
                         />
                         <span>{t.label}</span>
@@ -439,6 +529,8 @@ export default function LiveMap() {
                 originId={originId}
                 onOriginChange={setOriginId}
                 trip={trip}
+                lastTrip={lastTrip}
+                onRepeatLastTrip={handleRepeatLastTrip}
               />
               <AdvisorCard
                 tripState={trip.state}

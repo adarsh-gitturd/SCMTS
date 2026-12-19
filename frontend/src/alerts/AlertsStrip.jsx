@@ -46,13 +46,79 @@ export default function AlertsStrip({ buses, conn, busRoutes, routeNames, top })
 
 const AlertList = memo(function AlertList({ alerts, onDismiss }) {
   const [expanded, setExpanded] = useState(false)
-  const isMobile = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
-  const limit = isMobile ? 1 : VISIBLE_LIMIT
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 767px)').matches),
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const mq = window.matchMedia('(max-width: 767px)')
+    const onChange = (e) => setIsMobile(e.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+
+  if (isMobile) {
+    const delayedCount = alerts.filter((a) => a.glyph === '!').length
+    const pillLabel =
+      alerts.length === 1
+        ? '1 alert'
+        : delayedCount === alerts.length
+          ? `${delayedCount} delayed`
+          : `${alerts.length} alerts`
+
+    return (
+      <div className={`alerts-pill-wrap${expanded ? ' alerts-pill-wrap--open' : ''}`}>
+        <button
+          type="button"
+          className={`alerts-pill${expanded ? ' alerts-pill--open' : ''}`}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((e) => !e)}
+        >
+          <span className="alerts-pill__icon" aria-hidden="true">
+            ⚠
+          </span>
+          <span>{pillLabel}</span>
+          <span className="alerts-pill__chev" aria-hidden="true">
+            {expanded ? '▴' : '▾'}
+          </span>
+        </button>
+
+        {expanded && (
+          <div className="alerts-popover" role="region" aria-label="Active shuttle alerts">
+            <ul className="alerts__list">
+              {alerts.map((a) => (
+                <li key={a.key} data-key={a.key} className={`alerts__item${a.tag ? ' alerts__item--trip' : ''}`}>
+                  <span className="alerts__glyph" aria-hidden="true">
+                    {a.glyph}
+                  </span>
+                  <span className="alerts__text" title={alertLabel(a)}>
+                    {a.text}
+                    {a.tag && <strong className="alerts__tag"> · {a.tag}</strong>}
+                  </span>
+                  <button
+                    type="button"
+                    className="alerts__dismiss"
+                    aria-label={`Dismiss: ${alertLabel(a)}`}
+                    onClick={() => onDismiss(a.key)}
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const limit = VISIBLE_LIMIT
   const rows = expanded ? alerts : alerts.slice(0, limit)
   const hidden = alerts.length - limit
 
   return (
-    <div className={`alerts__box${!expanded && isMobile ? ' alerts__box--compact' : ''}`}>
+    <div className="alerts__box">
       <ul className="alerts__list">
         {rows.map((a) => (
           <li key={a.key} data-key={a.key} className={`alerts__item${a.tag ? ' alerts__item--trip' : ''}`}>

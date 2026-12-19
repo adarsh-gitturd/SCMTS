@@ -952,17 +952,23 @@ export default function CampusMap3D({
     }
     const g = buildWalkGraph(campusDataRef.current.walkways)
     const res = findWalkPath(g, walkFrom, walkTo)
-    if (!res || res.path.length < 2) {
-      map.getSource('walkRoute').setData(EMPTY_FC)
-      return
-    }
+    const coords =
+      res && res.path.length >= 2
+        ? res.path.map(([lat, lng]) => [lng, lat])
+        : [
+            [walkFrom.lng, walkFrom.lat],
+            [walkTo.lng, walkTo.lat],
+          ]
     map.getSource('walkRoute').setData({
       type: 'FeatureCollection',
       features: [
         {
           type: 'Feature',
-          properties: { distanceM: res.distanceM, walkMinutes: res.walkMinutes },
-          geometry: { type: 'LineString', coordinates: res.path.map(([lat, lng]) => [lng, lat]) },
+          properties: {
+            distanceM: res?.distanceM ?? 0,
+            walkMinutes: res?.walkMinutes ?? 0,
+          },
+          geometry: { type: 'LineString', coordinates: coords },
         },
       ],
     })
