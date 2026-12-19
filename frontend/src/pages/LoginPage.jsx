@@ -85,6 +85,78 @@ export default function LoginPage() {
 
   return (
     <main className="login-screen">
+      {/* Bespoke VIT Vellore architectural road-network & contour line-art backdrop */}
+      <svg
+        className="login-backdrop"
+        viewBox="0 0 1200 900"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="loginGlowA" cx="24%" cy="28%" r="48%">
+            <stop offset="0%" stopColor="rgba(255,255,255,0.16)" />
+            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+          </radialGradient>
+          <radialGradient id="loginGlowB" cx="80%" cy="76%" r="52%">
+            <stop offset="0%" stopColor="rgba(56,189,248,0.16)" />
+            <stop offset="100%" stopColor="rgba(56,189,248,0)" />
+          </radialGradient>
+        </defs>
+        <rect width="1200" height="900" fill="url(#loginGlowA)" />
+        <rect width="1200" height="900" fill="url(#loginGlowB)" />
+
+        {/* Subtle topographic elevation contours */}
+        <g fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1.2">
+          <ellipse cx="620" cy="460" rx="540" ry="310" />
+          <ellipse cx="620" cy="460" rx="410" ry="230" />
+          <ellipse cx="620" cy="460" rx="280" ry="150" />
+        </g>
+
+        {/* Stylized VIT campus main shuttle loop & cross-corridors */}
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            id="vitLoopMain"
+            d="M -40 610 C 170 590, 290 480, 460 450 S 760 440, 910 340 S 1110 250, 1250 280"
+            stroke="rgba(255,255,255,0.16)"
+            strokeWidth="2.4"
+          />
+          <path
+            id="vitLoopNorth"
+            d="M 140 860 C 260 660, 410 540, 560 430 S 810 240, 960 70"
+            stroke="rgba(255,255,255,0.12)"
+            strokeWidth="1.8"
+            strokeDasharray="6 8"
+          />
+          <path
+            id="vitLoopEast"
+            d="M 80 210 C 290 250, 460 350, 640 460 S 940 630, 1230 680"
+            stroke="rgba(255,255,255,0.11)"
+            strokeWidth="1.6"
+          />
+        </g>
+
+        {/* Subtle stop nodes */}
+        <g fill="rgba(255,255,255,0.34)">
+          <circle cx="245" cy="542" r="4.5" />
+          <circle cx="460" cy="450" r="5" />
+          <circle cx="678" cy="422" r="4.5" />
+          <circle cx="910" cy="340" r="5" />
+          <circle cx="560" cy="430" r="4" />
+          <circle cx="775" cy="252" r="4" />
+        </g>
+
+        {/* Gently gliding shuttle beacons along the campus corridors */}
+        <circle r="5.5" fill="#34d399" opacity="0.85">
+          <animateMotion dur="22s" repeatCount="indefinite" path="M -40 610 C 170 590, 290 480, 460 450 S 760 440, 910 340 S 1110 250, 1250 280" />
+        </circle>
+        <circle r="4.5" fill="#60a5fa" opacity="0.8">
+          <animateMotion dur="26s" begin="-9s" repeatCount="indefinite" path="M 140 860 C 260 660, 410 540, 560 430 S 810 240, 960 70" />
+        </circle>
+        <circle r="4.5" fill="#fbbf24" opacity="0.78">
+          <animateMotion dur="29s" begin="-14s" repeatCount="indefinite" path="M 80 210 C 290 250, 460 350, 640 460 S 940 630, 1230 680" />
+        </circle>
+      </svg>
+
       <div className="login-shell">
         <div className="login-hero">
           <span className="login-hero__badge">VIT VELLORE</span>

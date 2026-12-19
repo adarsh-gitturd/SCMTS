@@ -206,7 +206,7 @@ export default function LiveMap() {
 
   const cycleTheme = () => {
     hapticTap('light')
-    setTheme((t) => (t === 'light' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
+    setTheme((t) => (t === 'light' ? 'golden' : t === 'golden' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
   }
 
   const selectUiTheme = (id) => {
@@ -243,7 +243,13 @@ export default function LiveMap() {
             {is3D ? '3D View' : '2D View'}
           </button>
           <button type="button" className="layer-chip layer-chip--theme" onClick={cycleTheme}>
-            {theme === 'light' ? '🛰 Satellite' : theme === 'satellite' ? '☾ Midnight' : '☀ Daylight'}
+            {theme === 'light'
+              ? '🌅 Golden Hour'
+              : theme === 'golden'
+                ? '🛰 Satellite'
+                : theme === 'satellite'
+                  ? '☾ Midnight'
+                  : '☀ Daylight'}
           </button>
           <button
             type="button"
@@ -379,7 +385,7 @@ export default function LiveMap() {
               aria-label="Switch map theme"
               onClick={cycleTheme}
             >
-              {theme === 'light' ? '🛰' : theme === 'satellite' ? '☾' : '☀'}
+              {theme === 'light' ? '🌅' : theme === 'golden' ? '🛰' : theme === 'satellite' ? '☾' : '☀'}
             </button>
             <button
               type="button"
@@ -534,6 +540,7 @@ export default function LiveMap() {
               />
               <AdvisorCard
                 tripState={trip.state}
+                destStopId={destId}
                 routeNames={routeNames}
                 stopsById={stopsById}
                 liveTop={topBusId === null ? undefined : buses.get(topBusId)}

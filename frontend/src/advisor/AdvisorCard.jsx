@@ -45,7 +45,16 @@ function EtaConfidenceBar({ etaMin, lowMin, highMin }) {
 }
 
 // Recommended bus + alternatives for the current trip result (state.result).
-function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 0, onReset, onShowBus }) {
+function AdvisorCard({
+  tripState,
+  destStopId = null,
+  routeNames,
+  stopsById,
+  liveTop,
+  clockSkewMs = 0,
+  onReset,
+  onShowBus,
+}) {
   const view = cardView(tripState)
   const result = tripState.result
   const top = view === 'result' ? result.recommendations[0] : null
@@ -103,10 +112,42 @@ function AdvisorCard({ tripState, routeNames, stopsById, liveTop, clockSkewMs = 
 
             <EtaConfidenceBar etaMin={top.eta_minutes} lowMin={top.eta_low_min} highMin={top.eta_high_min} />
 
-            <p className="advisor__board-stop">
-              Board at <strong>{stopLabel(stopsById, top.board_stop_id)}</strong> · shuttle {formatDistance(top.distance_m)} away{' '}
-              <span className="advisor__asof">({clockHHMM(result.received_at)})</span>
-            </p>
+            {/* Vertical Transit Journey Timeline (Citymapper / Google Maps style) */}
+            <ol className="journey-timeline" aria-label="Step-by-step shuttle journey">
+              <li className="journey-step journey-step--walk">
+                <span className="journey-step__rail" aria-hidden="true">
+                  <span className="journey-step__node journey-step__node--origin" />
+                  <span className="journey-step__line journey-step__line--dotted" />
+                </span>
+                <div className="journey-step__body">
+                  <strong>{walkSummaryText(top.walk_distance_m)}</strong>
+                  <span>Walk to boarding stop</span>
+                </div>
+              </li>
+              <li className="journey-step journey-step--ride">
+                <span className="journey-step__rail" aria-hidden="true">
+                  <span className="journey-step__node journey-step__node--board" />
+                  <span className="journey-step__line journey-step__line--solid" />
+                </span>
+                <div className="journey-step__body">
+                  <strong>Board at {stopLabel(stopsById, top.board_stop_id)}</strong>
+                  <span>
+                    Shuttle #{top.bus_id} · {formatDistance(top.distance_m)} away
+                    {Number.isInteger(top.ride_minutes) && top.ride_minutes > 0 ? ` · ~${top.ride_minutes} min ride` : ''}{' '}
+                    ({clockHHMM(result.received_at)})
+                  </span>
+                </div>
+              </li>
+              <li className="journey-step journey-step--dest">
+                <span className="journey-step__rail" aria-hidden="true">
+                  <span className="journey-step__node journey-step__node--dest" />
+                </span>
+                <div className="journey-step__body">
+                  <strong>{destStopId !== null ? stopLabel(stopsById, destStopId) : 'Destination stop'}</strong>
+                  <span>{routeLabel(routeNames, top.route_id)}</span>
+                </div>
+              </li>
+            </ol>
           </>
         )}
       </div>

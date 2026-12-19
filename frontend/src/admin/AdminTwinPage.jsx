@@ -28,6 +28,7 @@ export default function AdminTwinPage() {
   const [error, setError] = useState('')
 
   const [tab, setTab] = useState('whatif') // 'whatif' | 'ai' | 'demand'
+  const [drawerOpen, setDrawerOpen] = useState(true)
   const [theme, setTheme] = useState('light')
   const [is3D, setIs3D] = useState(true)
   const [recenterSignal, setRecenterSignal] = useState(0)
@@ -107,11 +108,39 @@ export default function AdminTwinPage() {
 
   return (
     <AdminLayout title="Digital Twin">
-      <div className="twin-workbench">
-        {/* Left: Live 3D VIT Campus Twin */}
+      <div className={`twin-workbench twin-workbench--mission${drawerOpen ? '' : ' twin-workbench--collapsed'}`}>
+        {/* Full-Bleed 3D VIT Campus Twin Canvas */}
         <div className="twin-map-col">
-          <div className="twin-map-bar">
-            <ConnectionStatus conn={conn} />
+          {/* Floating Mission Control Top HUD */}
+          <div className="twin-hud-top">
+            <div className="twin-hud-group">
+              <ConnectionStatus conn={conn} />
+              {simResult && (
+                <div className="twin-hud-kpis" aria-label="Live Digital Twin summary">
+                  <span className="twin-hud-pill">
+                    Wait <strong>{simResult.scenario.avg_wait_min.toFixed(1)}m</strong>
+                    {simResult.delta_wait_min !== 0 && (
+                      <em
+                        className={`twin-hud-delta ${
+                          simResult.delta_wait_min > 0 ? 'twin-hud-delta--worse' : 'twin-hud-delta--better'
+                        }`}
+                      >
+                        {formatWaitDelta(simResult.delta_wait_min)}
+                      </em>
+                    )}
+                  </span>
+                  <span className="twin-hud-pill">
+                    Fleet <strong>{simResult.scenario.active_buses}</strong> active
+                  </span>
+                  <span className="twin-hud-pill">
+                    {simResult.scenario.unserved_routes > 0
+                      ? `${simResult.scenario.unserved_routes} unserved`
+                      : `${simResult.scenario.crowded_routes} high load`}
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div className="twin-map-controls">
               <button
                 type="button"
@@ -123,12 +152,28 @@ export default function AdminTwinPage() {
               <button
                 type="button"
                 className="layer-chip"
-                onClick={() => setTheme((t) => (t === 'light' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))}
+                onClick={() =>
+                  setTheme((t) => (t === 'light' ? 'golden' : t === 'golden' ? 'satellite' : t === 'satellite' ? 'dark' : 'light'))
+                }
               >
-                {theme === 'light' ? 'Satellite' : theme === 'satellite' ? 'Midnight' : 'Daylight'}
+                {theme === 'light'
+                  ? 'Golden Hour'
+                  : theme === 'golden'
+                    ? 'Satellite'
+                    : theme === 'satellite'
+                      ? 'Midnight'
+                      : 'Daylight'}
               </button>
               <button type="button" className="layer-chip" onClick={() => setRecenterSignal((n) => n + 1)}>
                 Recenter
+              </button>
+              <button
+                type="button"
+                className={`layer-chip${drawerOpen ? ' layer-chip--accent' : ''}`}
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen((o) => !o)}
+              >
+                {drawerOpen ? 'Hide Panel' : 'Inspector'}
               </button>
             </div>
           </div>
@@ -157,8 +202,9 @@ export default function AdminTwinPage() {
           </div>
         </div>
 
-        {/* Right: What-If Simulator, AI Trust Gate & Demand Hotspots */}
-        <aside className="twin-panel" aria-label="Digital Twin Inspector">
+        {/* Floating Glass Mission Control Inspector Drawer */}
+        {drawerOpen && (
+          <aside className="twin-panel twin-panel--floating" aria-label="Digital Twin Inspector">
           <div className="twin-tabs" role="tablist">
             <button
               type="button"
@@ -442,7 +488,8 @@ export default function AdminTwinPage() {
               </ul>
             </div>
           )}
-        </aside>
+          </aside>
+        )}
       </div>
     </AdminLayout>
   )

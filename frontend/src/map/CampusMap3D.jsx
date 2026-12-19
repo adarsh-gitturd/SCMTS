@@ -138,10 +138,25 @@ function buildBuses3DGeoJSON(records, topBusId, clockSkewMs) {
   }
 }
 
-// Pure custom 3D VIT Vellore Campus World style (supports 'light', 'satellite', and 'dark').
+// Animated directional dash frames for highlighted shuttle routes.
+const FLOW_DASH_SEQ = [
+  [0, 3, 2],
+  [0.5, 3, 1.5],
+  [1, 3, 1],
+  [1.5, 3, 0.5],
+  [2, 3, 0],
+  [0, 0.5, 2, 2.5],
+  [0, 1, 2, 2],
+  [0, 1.5, 2, 1.5],
+  [0, 2, 2, 1],
+  [0, 2.5, 2, 0.5],
+]
+
+// Pure custom 3D VIT Vellore Campus World style (supports 'light', 'golden', 'satellite', and 'dark').
 function buildCampusWorldStyle(theme, data) {
   const dark = theme === 'dark'
   const sat = theme === 'satellite'
+  const golden = theme === 'golden'
 
   const sources = {
     ground: { type: 'geojson', data: data.ground },
@@ -172,7 +187,7 @@ function buildCampusWorldStyle(theme, data) {
     {
       id: 'world-bg',
       type: 'background',
-      paint: { 'background-color': dark ? '#090f1d' : sat ? '#1a241e' : '#e2e8dc' },
+      paint: { 'background-color': dark ? '#090f1d' : sat ? '#1a241e' : golden ? '#efe6d5' : '#e2e8dc' },
     },
   ]
 
@@ -194,8 +209,8 @@ function buildCampusWorldStyle(theme, data) {
             'match',
             ['get', 'zone'],
             'campus',
-            dark ? '#111a2e' : '#edf2e6',
-            dark ? '#090f1d' : '#dfe7d7',
+            dark ? '#111a2e' : golden ? '#f6efe2' : '#edf2e6',
+            dark ? '#090f1d' : golden ? '#e7dcc8' : '#dfe7d7',
           ],
         },
       },
@@ -205,7 +220,7 @@ function buildCampusWorldStyle(theme, data) {
         source: 'ground',
         filter: ['==', ['get', 'zone'], 'campus'],
         paint: {
-          'line-color': dark ? '#1e3a5f' : '#cbd5c0',
+          'line-color': dark ? '#1e3a5f' : golden ? '#d4bfa0' : '#cbd5c0',
           'line-width': 2,
           'line-dasharray': [4, 3],
         },
@@ -220,23 +235,32 @@ function buildCampusWorldStyle(theme, data) {
           'sky-color': '#070d1a',
           'sky-horizon-blend': 0.45,
           'horizon-color': '#1e293b',
-          'horizon-fog-blend': 0.5,
+          'horizon-fog-blend': 0.52,
           'fog-color': '#0f172a',
-          'fog-ground-blend': 0.35,
+          'fog-ground-blend': 0.38,
         }
-      : {
-          'sky-color': '#7dd3fc',
-          'sky-horizon-blend': 0.45,
-          'horizon-color': '#e0f2fe',
-          'horizon-fog-blend': 0.55,
-          'fog-color': '#f1f5f9',
-          'fog-ground-blend': 0.3,
-        },
+      : golden
+        ? {
+            'sky-color': '#3b82f6',
+            'sky-horizon-blend': 0.62,
+            'horizon-color': '#fdba74',
+            'horizon-fog-blend': 0.65,
+            'fog-color': '#fef3c7',
+            'fog-ground-blend': 0.34,
+          }
+        : {
+            'sky-color': '#60a5fa',
+            'sky-horizon-blend': 0.48,
+            'horizon-color': '#e0f2fe',
+            'horizon-fog-blend': 0.56,
+            'fog-color': '#f1f5f9',
+            'fog-ground-blend': 0.32,
+          },
     light: {
       anchor: 'map',
-      color: dark ? '#c7d2fe' : '#fffbeb',
-      intensity: dark ? 0.52 : 0.58,
-      position: [1.35, 135, 38],
+      color: dark ? '#c7d2fe' : golden ? '#fed7aa' : '#fff9eb',
+      intensity: dark ? 0.54 : golden ? 0.68 : 0.6,
+      position: golden ? [1.65, 248, 24] : [1.38, 138, 40],
     },
     sources,
     layers: [
@@ -402,6 +426,19 @@ function buildCampusWorldStyle(theme, data) {
             0.16,
             0.9,
           ],
+        },
+      },
+      {
+        id: 'shuttle-routes-flow',
+        type: 'line',
+        source: 'shuttleRoutes',
+        filter: ['==', ['get', 'highlighted'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': 'rgba(255, 255, 255, 0.88)',
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 2.0, 18, 5.2],
+          'line-dasharray': FLOW_DASH_SEQ[0],
+          'line-opacity': 0.85,
         },
       },
 
@@ -676,6 +713,7 @@ export default function CampusMap3D({
   // Bus glide registry: bus_id -> { bus, marker, el, popup, curLng, curLat, startLng, startLat, targetLng, targetLat, heading, t0 }
   const busStatesRef = useRef(new Map())
   const userMarkerRef = useRef(null)
+  const hasFlownInRef = useRef(false)
   const userLocRef = useRef(userLocation)
   userLocRef.current = userLocation
   const latestPropsRef = useRef({ topBusId, clockSkewMs, onSelectStop, onSelectBus })
@@ -770,6 +808,7 @@ export default function CampusMap3D({
   useEffect(() => {
     if (!containerRef.current) return undefined
     const d = campusDataRef.current
+    const shouldFlyIn = !hasFlownInRef.current && is3D
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: buildCampusWorldStyle(theme, {
@@ -779,9 +818,9 @@ export default function CampusMap3D({
         walkRoute: EMPTY_FC,
       }),
       center: VIT_CENTER,
-      zoom: DEFAULT_ZOOM,
-      pitch: is3D ? PITCH_3D : 0,
-      bearing: is3D ? BEARING_3D : 0,
+      zoom: shouldFlyIn ? 14.85 : DEFAULT_ZOOM,
+      pitch: shouldFlyIn ? 38 : is3D ? PITCH_3D : 0,
+      bearing: shouldFlyIn ? -36 : is3D ? BEARING_3D : 0,
       maxPitch: 72,
       antialias: true,
     })
@@ -793,6 +832,19 @@ export default function CampusMap3D({
       map.getSource('stops')?.setData(stopsGeoJSON)
       applyLayerVisibility(map, layers)
       updateWalkRoute(map)
+      if (!hasFlownInRef.current) {
+        hasFlownInRef.current = true
+        if (shouldFlyIn) {
+          map.flyTo({
+            center: VIT_CENTER,
+            zoom: DEFAULT_ZOOM,
+            pitch: PITCH_3D,
+            bearing: BEARING_3D,
+            duration: 1250,
+            essential: true,
+          })
+        }
+      }
     }
     map.on('style.load', onReady)
     map.on('load', onReady)
@@ -1073,11 +1125,12 @@ export default function CampusMap3D({
     }
   }, [buses, busRoutes, routeNames, topBusId, clockSkewMs])
 
-  // 7. 60 fps WebGL 3D bus mesh + roof-tag glide loop.
+  // 7. 60 fps WebGL 3D bus mesh + roof-tag glide loop + animated directional route flow.
   useEffect(() => {
     const GLIDE_MS = 2700
     let animId = null
     let running = true
+    let lastFlowStep = -1
 
     function tick(now) {
       if (!running) return
@@ -1096,6 +1149,13 @@ export default function CampusMap3D({
         const { meshes, halos } = buildBuses3DGeoJSON(records, topId, skew)
         map.getSource('buses3d').setData(meshes)
         map.getSource('busHalos')?.setData(halos)
+      }
+      if (map && map.getLayer('shuttle-routes-flow')) {
+        const step = Math.floor(now / 85) % FLOW_DASH_SEQ.length
+        if (step !== lastFlowStep) {
+          lastFlowStep = step
+          map.setPaintProperty('shuttle-routes-flow', 'line-dasharray', FLOW_DASH_SEQ[step])
+        }
       }
       animId = requestAnimationFrame(tick)
     }

@@ -1749,3 +1749,281 @@ button:active:not(:disabled) {
   font-size: 0.86rem;
   color: var(--ui-text-secondary);
 }
+
+/* --------------------------------------------------------------------------
+   Tabular Numerals for Live ETAs, Counts & Telemetry
+   -------------------------------------------------------------------------- */
+.advisor__eta-main,
+.advisor__conf-head strong,
+.bottom-sheet__summary-title,
+.mobile-hud-count,
+.fleet-pill,
+.twin-kpi__val,
+.twin-hud-pill,
+.twin-route-row__meta {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Landing Screen — Bespoke VIT Campus Road & Contour Line-Art Backdrop
+   -------------------------------------------------------------------------- */
+.login-screen {
+  position: relative;
+  overflow: hidden;
+}
+
+.login-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.login-shell {
+  position: relative;
+  z-index: 1;
+}
+
+.login-card {
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-backdrop circle {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Advisor Card — Vertical Transit Journey Timeline (Citymapper / Maps style)
+   -------------------------------------------------------------------------- */
+.journey-timeline {
+  list-style: none;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  display: flex;
+  flex-direction: column;
+}
+
+.journey-step {
+  display: flex;
+  align-items: stretch;
+  gap: 11px;
+}
+
+.journey-step__rail {
+  width: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  padding-top: 3px;
+}
+
+.journey-step__node {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.journey-step__node--origin {
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.journey-step__node--board {
+  background: var(--ui-bg-elevated);
+  border: 3px solid var(--ui-accent-solid);
+}
+
+.journey-step__node--dest {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.journey-step__line {
+  width: 2.5px;
+  flex: 1;
+  min-height: 20px;
+  margin: 3px 0;
+  border-radius: 999px;
+}
+
+.journey-step__line--dotted {
+  width: 0;
+  border-left: 2.5px dotted #10b981;
+}
+
+.journey-step__line--solid {
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+}
+
+.journey-step__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 10px;
+  min-width: 0;
+}
+
+.journey-step--dest .journey-step__body {
+  padding-bottom: 0;
+}
+
+.journey-step__body strong {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ui-text-primary);
+  line-height: 1.25;
+}
+
+.journey-step__body span {
+  font-size: 0.76rem;
+  color: var(--ui-text-secondary);
+  line-height: 1.3;
+}
+
+/* --------------------------------------------------------------------------
+   Admin Digital Twin — Full-Bleed Mission Control HUD
+   -------------------------------------------------------------------------- */
+.twin-workbench--mission {
+  position: relative;
+  display: block;
+  min-height: 620px;
+  height: calc(100vh - 138px);
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--ui-border-subtle);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.14);
+}
+
+.twin-workbench--mission .twin-map-col {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.twin-workbench--mission .twin-map-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+}
+
+.twin-hud-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.twin-hud-group,
+.twin-workbench--mission .twin-map-controls {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.twin-hud-kpis {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.twin-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--ui-hud-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--ui-hud-border);
+  color: var(--ui-hud-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: var(--ui-shadow-hud);
+}
+
+.twin-hud-pill strong {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.twin-hud-delta {
+  font-style: normal;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+.twin-hud-delta--better {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.twin-hud-delta--worse {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+
+.twin-panel--floating {
+  position: absolute;
+  top: 66px;
+  right: 14px;
+  bottom: 14px;
+  width: min(390px, calc(100% - 28px));
+  z-index: 22;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: var(--ui-surface-glass-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--ui-border-subtle);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.24);
+}
+
+@media (max-width: 960px) {
+  .twin-workbench--mission {
+    height: auto;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .twin-workbench--mission .twin-map-col {
+    height: 440px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--ui-border-subtle);
+  }
+
+  .twin-panel--floating {
+    position: static;
+    width: 100%;
+    max-height: none;
+  }
+}
