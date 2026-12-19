@@ -46,6 +46,7 @@ services:
       HUB_MAX_CLIENTS: ${HUB_MAX_CLIENTS:-5000}
       ETA_MODEL_PATH: ${ETA_MODEL_PATH:-/app/data/eta_model.json}
       RUN_GPSSIM: ${RUN_GPSSIM:-true}
+      ALLOW_DEMO_GUEST_ROLES: ${ALLOW_DEMO_GUEST_ROLES:-true}
     volumes:
       - scmts_data:/app/data
 

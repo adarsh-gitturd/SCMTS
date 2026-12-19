@@ -75,8 +75,38 @@ Map/traffic API, Admin.
 3.0 Show route (reads D1) | 4.0 Log passengers (writes D3)
 - 1.0 Level 2: 1.1 read GPS fix, 1.2 filter readings, 1.3 build update, 1.4 send + save
 
-Key idea: drivers mostly WRITE to stores, students mostly READ. Student "track buses" and
-driver "broadcast GPS" connect only through D2.
+### Admin Level 1
+- **1.0 Manage Transit Network (CRUD):** Admin creates/updates/deletes stops, routes, ordered `route_stops`, and buses/driver assignments → writes **D1** (`stops`, `routes`, `route_stops`, `buses`).
+- **2.0 Monitor Live Fleet:** Reads **D1** (bus & route metadata) + **D2** (`bus_live` via `/api/admin/fleet` and `/ws/buses`) → displays real-time bus status, position, driver, and telemetry freshness.
+- **3.0 Analyze Historical Demand & Delays:** Reads **D1** + **D3** (`trips`, `stop_arrivals`) → computes per-route trip counts, average ratings, delays, and weekday×hour demand heatmaps (`/api/admin/analytics/*`).
+- **4.0 Run Digital Twin What-If Simulation:** Admin inputs hypothetical interventions (shuttle breakdowns, extra shuttles, corridor delay injection, demand multiplier) → reads **D1** (road-snapped route lengths) + **D2** (live fleet) + **D3** (30-day stop demand & geofence `stop_arrivals` auto-calibration) → outputs baseline vs. scenario wait time, headway, load ratio, and crowding risk (`/api/admin/twin/simulate`).
+- **5.0 Monitor AI Trust Gate & Conformal Model:** Reads in-memory `eta.Model` metadata & per-route EWMA `TrustGate` state (`/api/admin/ai/status`) → displays holdout MAE/RMSE, 90% conformal quantiles, and automatic ML-to-rule fallback status.
+
+```mermaid
+flowchart LR
+    Admin([Admin]) --> P1["1.0 Manage Transit Network"]
+    Admin --> P2["2.0 Monitor Live Fleet"]
+    Admin --> P3["3.0 Analyze History & Demand"]
+    Admin --> P4["4.0 Digital Twin What-If Sim"]
+    Admin --> P5["5.0 Monitor AI Trust Gate"]
+
+    P1 -->|"Write routes, stops, buses"| D1[(D1: Routes & Stops)]
+    D1 --> P2
+    D2[(D2: Live Bus Data)] --> P2
+    D1 --> P3
+    D3[(D3: Trip History & Geofence)] --> P3
+    D1 --> P4
+    D2 --> P4
+    D3 -->|"30d demand + stop_arrivals calibration"| P4
+    AI[(In-Memory ETA Model & EWMA Trust Gate)] --> P5
+
+    P2 -->|"Fleet status & freshness"| Admin
+    P3 -->|"Route KPIs & heatmap"| Admin
+    P4 -->|"Baseline vs Scenario KPIs"| Admin
+    P5 -->|"MAE, Conformal q90, Fallback state"| Admin
+```
+
+Key idea: drivers mostly WRITE to stores, students mostly READ, and admins govern D1 while synthesizing D1 + D2 + D3 into operational analytics and What-If Digital Twin decisions. Student "track buses" and driver "broadcast GPS" connect only through D2.
 
 ## Trip request flow
 1. Student picks destination; React validates

@@ -83,6 +83,7 @@ func main() {
 
 	// No request logger here: the URL carries a one-time ticket.
 	r.With(middleware.Recoverer).Get("/ws/buses", handlers.BusFeed(tickets, busHub, origins))
+	r.With(middleware.Recoverer).Get("/ws/driver", handlers.DriverFeed(tickets, db, origins))
 
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.Logger)
@@ -128,7 +129,7 @@ func main() {
 			admin.Get("/admin/ai/status", handlers.AdminAIStatus(etaModel, trustGate))
 			admin.Post("/admin/twin/simulate", handlers.AdminTwinSimulate(db))
 
-			api.With(auth.RequireRole("student", "admin")).Post("/ws-ticket", handlers.IssueWSTicket(tickets))
+			api.With(auth.RequireRole("student", "admin", "driver")).Post("/ws-ticket", handlers.IssueWSTicket(tickets))
 		})
 
 		if cfg.StaticDir != "" {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -119,8 +120,16 @@ func GuestLogin(db *sql.DB) http.HandlerFunc {
 		case "student":
 			email, name = guestStudentEmail, guestStudentName
 		case "driver":
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_DEMO_GUEST_ROLES")), "false") {
+				writeError(w, http.StatusForbidden, "guest driver login is disabled")
+				return
+			}
 			email, name = guestDriverEmail, guestDriverName
 		case "admin":
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_DEMO_GUEST_ROLES")), "false") {
+				writeError(w, http.StatusForbidden, "guest admin login is disabled")
+				return
+			}
 			email, name = guestAdminEmail, guestAdminName
 		default:
 			writeError(w, http.StatusBadRequest, "role must be student, driver, or admin")
