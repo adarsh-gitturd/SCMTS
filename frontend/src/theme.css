@@ -2758,17 +2758,31 @@ html[data-ui-theme='wooden'] {
 
 .landing-min__stage {
   width: 100%;
-  max-width: 340px;
-  margin-top: auto;
+  max-width: 360px;
+  margin: auto 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
-@media (min-width: 900px) {
+@media (max-width: 899px) {
+  .landing-min__chrome {
+    justify-content: flex-start;
+  }
+
   .landing-min__stage {
-    margin: auto 0;
-    max-width: 360px;
+    max-width: 380px;
+    margin: min(44vh, 360px) auto 0;
+    align-items: center;
+    text-align: center;
+  }
+
+  .landing-min__actions {
+    width: 100%;
+  }
+
+  .landing-min__signin-link {
+    align-self: center;
   }
 }
 
@@ -2872,13 +2886,6 @@ html[data-ui-theme='wooden'] {
 
 .landing-min__signin-link:hover {
   color: var(--landing-poster-ink);
-}
-
-@media (max-width: 899px) {
-  .landing-min__stage {
-    max-width: 100%;
-    padding-top: 34vh;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
