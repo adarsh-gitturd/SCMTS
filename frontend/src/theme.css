@@ -2151,3 +2151,207 @@ button:active:not(:disabled) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* --------------------------------------------------------------------------
+   Flagship Landing Screen & Theme Switcher Bar
+   -------------------------------------------------------------------------- */
+.login-screen {
+  padding-top: max(28px, calc(env(safe-area-inset-top, 0px) + 20px));
+  padding-bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 20px));
+  transition: background 320ms ease;
+}
+
+.login-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(88px);
+  opacity: 0.28;
+  pointer-events: none;
+  z-index: 0;
+  transition: background 380ms ease;
+}
+
+.login-orb--a {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  left: -100px;
+}
+
+.login-orb--b {
+  width: 460px;
+  height: 460px;
+  bottom: -160px;
+  right: -120px;
+  opacity: 0.22;
+}
+
+.login-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.login-hero__badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.login-hero__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+  color: #d1fae5;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.login-hero__pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  animation: loginPulse 2.2s ease-out infinite;
+}
+
+@keyframes loginPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(52, 211, 153, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+
+.login-hero h1 {
+  margin: 2px 0 0;
+  font-size: clamp(2rem, 1.55rem + 2vw, 2.55rem);
+  letter-spacing: -0.035em;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
+.login-hero p {
+  max-width: 34ch;
+  margin: 0;
+  color: rgba(241, 245, 249, 0.84);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.login-hero__pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.login-hero__pills span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(241, 245, 249, 0.88);
+  font-size: 0.73rem;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.login-card {
+  border-radius: 24px;
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  box-shadow:
+    0 26px 56px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.login-submit--student,
+.login-role-row .login-guest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.login-btn-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.login-theme-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(10, 15, 26, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+}
+
+.login-theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  min-block-size: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(248, 250, 252, 0.88);
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.login-theme-chip:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.login-theme-chip:active {
+  transform: scale(0.97);
+}
+
+.login-theme-chip--active {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.78);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.login-theme-chip__dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-hero__pulse {
+    animation: none;
+  }
+}
