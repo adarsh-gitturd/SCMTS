@@ -23,19 +23,22 @@ function loginErrorMessage(err) {
 }
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, loginGuest } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [guestLoading, setGuestLoading] = useState(false)
   const [error, setError] = useState('')
   const [serverOpen, setServerOpen] = useState(false)
   const [serverInput, setServerInput] = useState(() => getCustomServerUrl())
   const [serverSaved, setServerSaved] = useState('')
 
+  const busy = loading || guestLoading
+
   async function handleSubmit(e) {
     e.preventDefault()
-    if (loading) return
+    if (busy) return
     hapticTap('medium')
     setError('')
     setLoading(true)
@@ -45,6 +48,20 @@ export default function LoginPage() {
     } catch (err) {
       setError(loginErrorMessage(err))
       setLoading(false)
+    }
+  }
+
+  async function handleGuestLogin() {
+    if (busy) return
+    hapticTap('medium')
+    setError('')
+    setGuestLoading(true)
+    try {
+      await loginGuest()
+      // Success: RedirectIfAuthed sends the user to the student map.
+    } catch (err) {
+      setError(loginErrorMessage(err))
+      setGuestLoading(false)
     }
   }
 
@@ -85,7 +102,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              disabled={loading}
+              disabled={busy}
             />
           </label>
 
@@ -100,7 +117,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                disabled={loading}
+                disabled={busy}
               />
               <button
                 type="button"
@@ -119,9 +136,25 @@ export default function LoginPage() {
             </p>
           )}
 
-          <button type="submit" className="login-submit" disabled={loading}>
+          <button type="submit" className="login-submit" disabled={busy}>
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
+
+          <div className="login-divider" aria-hidden="true">
+            <span>or</span>
+          </div>
+
+          <button
+            type="button"
+            className="login-guest"
+            onClick={handleGuestLogin}
+            disabled={busy}
+          >
+            {guestLoading ? 'Opening Student Map…' : 'Continue as Student (No Login)'}
+          </button>
+          <p className="login-guest__hint">
+            Instant access to live 3D shuttles &amp; AI ETAs. Sign in above for Driver or Admin.
+          </p>
         </form>
 
         {(native || serverOpen || getCustomServerUrl() !== '') && (

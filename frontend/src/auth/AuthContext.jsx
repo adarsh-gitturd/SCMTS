@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { login as apiLogin, setAuthToken, setUnauthorizedHandler } from '../api/client.js'
+import {
+  login as apiLogin,
+  loginAsGuest as apiLoginAsGuest,
+  setAuthToken,
+  setUnauthorizedHandler,
+} from '../api/client.js'
 import { clearAuth, isTokenValid, loadAuth, saveAuth } from './storage.js'
 import { AuthContext } from './useAuth.js'
 
@@ -16,8 +21,7 @@ export function AuthProvider({ children }) {
     setAuth(null)
   }, [])
 
-  const login = useCallback(async (email, password) => {
-    const data = await apiLogin(email, password)
+  const applyAuthResponse = useCallback((data) => {
     const u = data?.user
     if (!isTokenValid(data?.token) || !u || typeof u.name !== 'string' || typeof u.role !== 'string') {
       throw new Error('unexpected login response')
@@ -29,14 +33,27 @@ export function AuthProvider({ children }) {
     return next.user
   }, [])
 
+  const login = useCallback(
+    async (email, password) => {
+      const data = await apiLogin(email, password)
+      return applyAuthResponse(data)
+    },
+    [applyAuthResponse],
+  )
+
+  const loginGuest = useCallback(async () => {
+    const data = await apiLoginAsGuest()
+    return applyAuthResponse(data)
+  }, [applyAuthResponse])
+
   useEffect(() => {
     setUnauthorizedHandler(logout)
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
   const value = useMemo(
-    () => ({ token: auth?.token ?? null, user: auth?.user ?? null, login, logout }),
-    [auth, login, logout],
+    () => ({ token: auth?.token ?? null, user: auth?.user ?? null, login, loginGuest, logout }),
+    [auth, login, loginGuest, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

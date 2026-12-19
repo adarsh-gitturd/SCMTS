@@ -89,6 +89,7 @@ func main() {
 		r.Use(middleware.Recoverer)
 		r.Get("/health", healthHandler(db))
 		r.Post("/auth/login", login)
+		r.Post("/auth/guest", handlers.GuestLogin(db))
 
 		r.Route("/api", func(api chi.Router) {
 			api.Use(auth.Middleware)

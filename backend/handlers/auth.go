@@ -85,3 +85,47 @@ func Login(db *sql.DB) (http.HandlerFunc, error) {
 		writeJSON(w, http.StatusOK, loginResponse{Token: token, User: u})
 	}, nil
 }
+
+const (
+	guestStudentEmail = "guest.student@vit.ac.in"
+	guestStudentName  = "Guest Student"
+)
+
+// GuestLogin issues a student-role JWT without requiring credentials so
+// students and demo reviewers can enter the live campus map in one tap.
+// It ensures a single dedicated guest student row exists in users (with a
+// non-matching password hash so it cannot be used with /auth/login).
+// POST /auth/guest (public)
+func GuestLogin(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+
+		if _, err := db.ExecContext(ctx,
+			`INSERT IGNORE INTO users (name, email, password_hash, role) VALUES (?, ?, '!', 'student')`,
+			guestStudentName, guestStudentEmail,
+		); err != nil {
+			log.Printf("guest login: ensure user: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+
+		var u loginUser
+		if err := db.QueryRowContext(ctx,
+			`SELECT id, name, role FROM users WHERE email = ?`, guestStudentEmail,
+		).Scan(&u.ID, &u.Name, &u.Role); err != nil {
+			log.Printf("guest login: query user: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+
+		token, err := auth.NewToken(u.ID, "student")
+		if err != nil {
+			log.Printf("guest login: sign token for user %d: %v", u.ID, err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		u.Role = "student"
+		writeJSON(w, http.StatusOK, loginResponse{Token: token, User: u})
+	}
+}

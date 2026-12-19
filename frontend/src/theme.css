@@ -406,6 +406,60 @@ button:active:not(:disabled) {
   box-shadow: var(--ui-shadow-cta);
 }
 
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ui-text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 2px 0;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ui-border-subtle);
+}
+
+.login-guest {
+  min-block-size: 48px;
+  border-radius: 13px;
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  border: 1.5px solid var(--ui-border-strong);
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.login-guest:hover:not(:disabled) {
+  border-color: var(--ui-accent-solid);
+  background: var(--ui-bg-elevated);
+}
+
+.login-guest:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.login-guest:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.login-guest__hint {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--ui-text-muted);
+  line-height: 1.4;
+}
+
 /* --------------------------------------------------------------------------
    Headers & Navigation Chrome (Safe-Area Clearance Preserved!)
    -------------------------------------------------------------------------- */

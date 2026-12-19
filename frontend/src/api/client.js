@@ -64,6 +64,10 @@ export function login(email, password) {
   return request('POST', '/auth/login', { email, password })
 }
 
+export function loginAsGuest() {
+  return request('POST', '/auth/guest')
+}
+
 export const api = {
   get: (path) => request('GET', `/api${path}`),
   post: (path, body) => request('POST', `/api${path}`, body),
