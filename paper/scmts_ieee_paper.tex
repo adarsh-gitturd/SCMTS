@@ -10,7 +10,9 @@
 \usepackage{xcolor}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
-\usepackage{balance}
+\usepackage{placeins}
+
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
 
 \begin{document}
 
@@ -243,9 +245,9 @@ Stationary (Zenodo) & \textbf{ASW-ACI} & \textbf{90.3} & \textbf{3.22} & \textbf
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/fig1_conformal_shift.pdf}
+\includegraphics[width=0.88\textwidth]{figures/fig1_conformal_shift.pdf}
 \caption{Empirical 90\% prediction-interval coverage (PICP) and Winkler penalty score across stationary and $+3.0$~min corridor-shift regimes on both VIT Vellore and real-world Zenodo~15839004 Dutch AVL bus trips. Static Split-CP collapses to 58.3\% (VIT) and 35.8\% (Zenodo) under shift, whereas ASW-ACI recovers nominal coverage ($\approx 89\%$) and cuts Winkler penalty by 54.7\% and 73.6\%.}
 \label{fig:conformal}
 \end{figure*}
@@ -278,9 +280,9 @@ To validate G3, we stress-test the per-route EWMA Trust Gate across three regime
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/fig2_trust_gate.pdf}
+\includegraphics[width=0.88\textwidth]{figures/fig2_trust_gate.pdf}
 \caption{Online EWMA Trust Gate disruption stress-test on VIT Vellore and Zenodo~15839004. During nominal operation, gating overhead is negligible ($<0.007$~min). When sudden corridor shocks render offline ML stale, the Trust Gate automatically falls back to live physics, capping test MAE by 30.3\% on VIT and up to 77.4\% on Zenodo AVL.}
 \label{fig:trust_gate}
 \end{figure*}
@@ -290,9 +292,9 @@ During nominal traffic, the Trust Gate incurs negligible overhead ($0.007$~min o
 \subsection{Cold-Start Sample-Efficiency Learning Curves}
 To verify deployability on newly onboarded campuses without years of historical logs (G4), Fig.~\ref{fig:learning_curve} traces chronological test MAE as training size grows from $N=25$ to $N=1{,}500$ trips. On VIT, Ridge+CP already beats $B_0$ (3.044~min) and $B_1$ (2.388~min) at just \textbf{$N=25$ trips} (1.845~min), converging near its asymptote by $N=500$ (1.217~min). On real-world Zenodo AVL, where $B_0$ is already strong (0.814~min), Ridge+CP steadily improves from 0.890~min ($N=25$) to cross $B_0$ cleanly at \textbf{$N=500$ trips} (0.792~min) and reaches 0.783~min at $N=1{,}000$, demonstrating reliable small-data efficiency without GPU training.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/fig3_learning_curve.pdf}
+\includegraphics[width=0.88\textwidth]{figures/fig3_learning_curve.pdf}
 \caption{Cold-start learning curves across chronological training sizes $N \in [25, 1{,}500]$. $M_1$ Ridge+CP outperforms rule-based physics immediately at $N=25$ on VIT and crosses the tight sub-minute Dutch AVL baseline at $N=500$, outperforming weighted $k$-NN across all high-sample regimes.}
 \label{fig:learning_curve}
 \end{figure*}
@@ -319,9 +321,9 @@ Evaluating G5 across $600$ chronological 15-minute buckets ($120$ held-out test 
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/fig4_demand_noise_balking.pdf}
+\includegraphics[width=0.88\textwidth]{figures/fig4_demand_noise_balking.pdf}
 \caption{Smart-card-free campus demand evaluation: (a) 20-trial Monte Carlo missed-tap label-noise audit confirming $+$21.9\% to $+$35.2\% MAE gain over history-only forecasting; (b) empirical intent-to-boarding conversion across predicted wait-time buckets revealing pronounced student balking beyond 10~minutes.}
 \label{fig:demand}
 \end{figure*}
@@ -340,7 +342,7 @@ Evaluating G5 across $600$ chronological 15-minute buckets ($120$ held-out test 
 % ============================================================================
 We presented SCMTS, a zero-hardware, uncertainty-aware smart campus mobility platform designed directly around seven gaps identified across 29 recent IEEE publications. By combining smartphone-geofenced telemetry, pure-Go Ridge residual modeling, Asymmetric Sliding-Window Adaptive Conformal Inference, an online EWMA Trust Gate, smart-card-free pre-trip intent forecasting, polyline door-to-door ranking, and a self-calibrating browser 3D digital twin, SCMTS bridges the divide between academic transit ML and deployable campus operations. Chronological experiments across VIT Vellore and real-world Zenodo~15839004 Dutch AVL trips confirm strong point accuracy, resilient 90\% conformal coverage under distribution shift ($-54.7\%$ to $-73.6\%$ Winkler penalty), automatic disruption error capping ($-30.3\%$ to $-77.4\%$ MAE), and noise-tolerant demand forecasting ($+21.9\%$ to $+35.3\%$ MAE gain).
 
-\balance
+\FloatBarrier
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 
