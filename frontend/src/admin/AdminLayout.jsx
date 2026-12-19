@@ -7,13 +7,13 @@ export default function AdminLayout({ title, children }) {
 
   return (
     <main className="app admin">
-      <header className="app-header">
+      <header className="app-header app-header--admin app-header--safe-top">
         <div className="admin-header__titles">
           <h1>{title}</h1>
           <p className="admin-header__hello">Hello, {user?.name} (admin)</p>
         </div>
         <div className="app-header__actions">
-          <button type="button" onClick={logout}>
+          <button type="button" className="btn-ghost" onClick={logout}>
             Logout
           </button>
         </div>

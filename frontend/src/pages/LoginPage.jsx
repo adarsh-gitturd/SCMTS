@@ -1,13 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import { hapticTap } from '../mobile/nativeBridge.js'
-import {
-  getApiBaseUrl,
-  getCustomServerUrl,
-  isNativeApp,
-  normalizeBaseUrl,
-  setCustomServerUrl,
-} from '../mobile/platform.js'
 
 function loginErrorMessage(err) {
   switch (err?.status) {
@@ -16,7 +9,7 @@ function loginErrorMessage(err) {
     case 400:
       return 'Please enter your email and password.'
     case 0:
-      return 'Cannot reach the SCMTS server. Check your network or Server URL below.'
+      return 'Cannot reach the SCMTS server. Please check your internet connection.'
     default:
       return "Couldn't sign in right now. Please try again."
   }
@@ -32,9 +25,6 @@ export default function LoginPage() {
   const [guestRole, setGuestRole] = useState(null) // 'student' | 'driver' | 'admin' | null
   const [error, setError] = useState('')
   const [guestError, setGuestError] = useState('')
-  const [serverOpen, setServerOpen] = useState(false)
-  const [serverInput, setServerInput] = useState(() => getCustomServerUrl())
-  const [serverSaved, setServerSaved] = useState('')
 
   const busy = loading || guestRole !== null
 
@@ -68,20 +58,6 @@ export default function LoginPage() {
       setGuestRole(null)
     }
   }
-
-  function handleSaveServer(e) {
-    e.preventDefault()
-    const trimmed = serverInput.trim()
-    if (trimmed !== '' && !normalizeBaseUrl(trimmed)) {
-      setServerSaved('Enter a valid http:// or https:// URL (e.g. http://192.168.1.10:8080)')
-      return
-    }
-    const clean = setCustomServerUrl(trimmed)
-    setServerInput(clean)
-    setServerSaved(clean ? `Using ${clean}` : `Reset to default (${getApiBaseUrl() || 'same origin'})`)
-  }
-
-  const native = isNativeApp()
 
   return (
     <main className="login-screen">
@@ -276,56 +252,6 @@ export default function LoginPage() {
             </form>
           )}
         </div>
-
-        {(native || serverOpen || getCustomServerUrl() !== '') && (
-          <div className="login-server">
-            <button
-              type="button"
-              className="login-server__toggle"
-              aria-expanded={serverOpen}
-              onClick={() => setServerOpen((o) => !o)}
-            >
-              ⚙ Server connection ({getApiBaseUrl() || 'same-origin'})
-            </button>
-            {serverOpen && (
-              <form className="login-server__form" onSubmit={handleSaveServer}>
-                <label htmlFor="server-url-input">
-                  Backend URL (for LAN / cloud phone testing)
-                  <input
-                    id="server-url-input"
-                    type="url"
-                    placeholder="http://192.168.1.10:8080"
-                    value={serverInput}
-                    onChange={(e) => setServerInput(e.target.value)}
-                  />
-                </label>
-                <div className="login-server__actions">
-                  <button type="submit" className="btn-secondary">
-                    Save URL
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => {
-                      setCustomServerUrl('')
-                      setServerInput('')
-                      setServerSaved('Reset to default')
-                    }}
-                  >
-                    Reset
-                  </button>
-                </div>
-                {serverSaved && <p className="login-server__note">{serverSaved}</p>}
-              </form>
-            )}
-          </div>
-        )}
-
-        {!native && !serverOpen && getCustomServerUrl() === '' && (
-          <button type="button" className="login-server__link" onClick={() => setServerOpen(true)}>
-            Configure custom server URL
-          </button>
-        )}
       </div>
     </main>
   )
