@@ -19,15 +19,18 @@ const (
 	daysWindow      = 30.0
 )
 
-// RouteInput describes one campus route's geometry and baseline 30-day demand.
+// RouteInput describes one campus route's geometry, baseline 30-day demand,
+// and optional geofence-calibrated speed/dwell telemetry from stop_arrivals.
 type RouteInput struct {
-	ID         int64
-	Name       string
-	LengthM    float64 // one-way road-snapped polyline length in metres
-	StopCount  int
-	Trips30d   int64
-	ActiveBus  int
-	DelayedBus int
+	ID               int64
+	Name             string
+	LengthM          float64 // one-way road-snapped polyline length in metres
+	StopCount        int
+	Trips30d         int64
+	ActiveBus        int
+	DelayedBus       int
+	ObservedSpeedKmh float64 // >0 when auto-calibrated from geofenced stop_arrivals
+	ObservedDwellMin float64 // >0 when auto-calibrated from geofenced stop_arrivals
 }
 
 // BusInput describes one bus in the fleet for breakdown simulation.
@@ -67,6 +70,7 @@ type RouteComparison struct {
 	DeltaWaitMin    float64 `json:"delta_wait_min"`
 	LoadRatio       float64 `json:"load_ratio"`
 	CrowdingRisk    string  `json:"crowding_risk"` // low | moderate | high | unserved
+	AutoCalibrated  bool    `json:"auto_calibrated"`
 }
 
 // Result is the complete baseline-vs-scenario What-If simulation output.
@@ -139,15 +143,15 @@ func Simulate(routes []RouteInput, buses []BusInput, sc Scenario) Result {
 		sTotal := max(0, sOn+sDel+extra)
 		sOnAdj := max(0, sOn+extra)
 
-		baseWait := expectedWaitMin(r.LengthM, r.StopCount, bOn, bDel, 0)
+		baseWait := expectedWaitMin(r, bOn, bDel, 0)
 		routeExtraDelay := 0.0
 		if sc.DelayRouteID == r.ID {
 			routeExtraDelay = extraDelay
 		}
-		scenWait := expectedWaitMin(r.LengthM, r.StopCount, sOnAdj, sDel, routeExtraDelay)
+		scenWait := expectedWaitMin(r, sOnAdj, sDel, routeExtraDelay)
 
-		baseLoad := routeLoadRatio(r.Trips30d, 1.0, r.LengthM, r.StopCount, bOn, bDel, 0)
-		scenLoad := routeLoadRatio(r.Trips30d, demandMult, r.LengthM, r.StopCount, sOnAdj, sDel, routeExtraDelay)
+		baseLoad := routeLoadRatio(r, 1.0, bOn, bDel, 0)
+		scenLoad := routeLoadRatio(r, demandMult, sOnAdj, sDel, routeExtraDelay)
 
 		baseRisk := crowdingLabel(bTotal, baseLoad)
 		scenRisk := crowdingLabel(sTotal, scenLoad)
@@ -195,6 +199,7 @@ func Simulate(routes []RouteInput, buses []BusInput, sc Scenario) Result {
 			DeltaWaitMin:    delta,
 			LoadRatio:       round2(scenLoad),
 			CrowdingRisk:    scenRisk,
+			AutoCalibrated:  r.ObservedSpeedKmh > 0 || r.ObservedDwellMin > 0,
 		})
 	}
 
@@ -218,39 +223,49 @@ func Simulate(routes []RouteInput, buses []BusInput, sc Scenario) Result {
 	return out
 }
 
-// cycleTimeMin estimates a full ping-pong round trip time (2 * length / speed + dwell + delay).
-func cycleTimeMin(lengthM float64, stopCount, onRoute, delayed int, extraDelayMin float64) float64 {
+// cycleTimeMin estimates a full ping-pong round trip time (2 * length / speed + dwell + delay),
+// automatically using geofence-calibrated speed and dwell when available.
+func cycleTimeMin(r RouteInput, onRoute, delayed int, extraDelayMin float64) float64 {
+	lengthM := r.LengthM
 	if lengthM <= 0 {
 		lengthM = 3000
 	}
+	baseSpeed := defaultSpeedKmh
+	if r.ObservedSpeedKmh >= 8 && r.ObservedSpeedKmh <= 45 {
+		baseSpeed = r.ObservedSpeedKmh
+	}
+	dwellPerStop := dwellPerStopMin
+	if r.ObservedDwellMin >= 0.1 && r.ObservedDwellMin <= 5.0 {
+		dwellPerStop = r.ObservedDwellMin
+	}
 	total := onRoute + delayed
-	speedKmh := defaultSpeedKmh
+	speedKmh := baseSpeed
 	if total > 0 {
-		speedKmh = (float64(onRoute)*defaultSpeedKmh + float64(delayed)*delayedSpeedKmh) / float64(total)
+		speedKmh = (float64(onRoute)*baseSpeed + float64(delayed)*math.Min(delayedSpeedKmh, baseSpeed*0.65)) / float64(total)
 	}
 	travelMin := (2.0 * lengthM / 1000.0) / speedKmh * 60.0
-	dwellMin := float64(max(2, stopCount)) * dwellPerStopMin * 2.0
+	dwellMin := float64(max(2, r.StopCount)) * dwellPerStop * 2.0
 	return travelMin + dwellMin + extraDelayMin
 }
 
-func expectedWaitMin(lengthM float64, stopCount, onRoute, delayed int, extraDelayMin float64) float64 {
+func expectedWaitMin(r RouteInput, onRoute, delayed int, extraDelayMin float64) float64 {
 	total := onRoute + delayed
 	if total <= 0 {
 		return 0
 	}
-	cycle := cycleTimeMin(lengthM, stopCount, onRoute, delayed, extraDelayMin)
+	cycle := cycleTimeMin(r, onRoute, delayed, extraDelayMin)
 	headway := cycle / float64(total)
 	return headway / 2.0
 }
 
-func routeLoadRatio(trips30d int64, demandMult, lengthM float64, stopCount, onRoute, delayed int, extraDelayMin float64) float64 {
+func routeLoadRatio(r RouteInput, demandMult float64, onRoute, delayed int, extraDelayMin float64) float64 {
 	total := onRoute + delayed
 	if total <= 0 {
 		return 9.99
 	}
 	// Peak-hour trips ~2.5x daily hourly average.
-	hourlyDemand := (float64(trips30d) / (daysWindow * activeHoursDay)) * 2.5 * demandMult
-	cycle := cycleTimeMin(lengthM, stopCount, onRoute, delayed, extraDelayMin)
+	hourlyDemand := (float64(r.Trips30d) / (daysWindow * activeHoursDay)) * 2.5 * demandMult
+	cycle := cycleTimeMin(r, onRoute, delayed, extraDelayMin)
 	departuresPerHour := (60.0 / cycle) * float64(total)
 	hourlyCapacity := departuresPerHour * busCapacity
 	if hourlyCapacity <= 0 {

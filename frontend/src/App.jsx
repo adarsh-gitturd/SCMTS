@@ -10,6 +10,7 @@ import HistoryPage from './history/HistoryPage.jsx'
 import { initNativeShell } from './mobile/nativeBridge.js'
 import HomePage from './pages/HomePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
+import ResearchPage from './pages/ResearchPage.jsx'
 
 // Admin pages are split into their own chunks. The import only starts when the page
 // renders, i.e. after RequireAdmin passed, so non-admins never download them.
@@ -64,6 +65,7 @@ export default function App() {
           </RedirectIfAuthed>
         }
       />
+      <Route path="/research" element={<ResearchPage />} />
       <Route
         path="/"
         element={

@@ -152,3 +152,67 @@ func bucketKey(routeID int64, weekend bool, hour int) string {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 func round3(v float64) float64 { return math.Round(v*1000) / 1000 }
+
+// LabelNoisePoint records demand ablation accuracy when a fraction of explicit
+// student "I boarded" confirmations are missed (mirroring Servizi et al., IEEE ITS Mag 2026).
+type LabelNoisePoint struct {
+	DropRatePct    int     `json:"drop_rate_pct"`
+	HistOnlyMAE    float64 `json:"hist_only_mae"`
+	WithIntentMAE  float64 `json:"with_intent_mae"`
+	ImprovementPct float64 `json:"improvement_pct"`
+}
+
+// EvaluateLabelNoise runs a deterministic Monte Carlo audit across missed-tap
+// rates (e.g., 0%, 5%, 10%, 20%, 30%), dropping that share of observed boardings
+// in training while evaluating against true ground-truth demand on chronological test.
+func EvaluateLabelNoise(buckets []Bucket, dropRatesPct []int, trials int) ([]LabelNoisePoint, error) {
+	if len(buckets) < 20 {
+		return nil, fmt.Errorf("need at least 20 buckets, got %d", len(buckets))
+	}
+	if trials < 1 {
+		trials = 10
+	}
+	split := (len(buckets) * 4) / 5
+	out := make([]LabelNoisePoint, 0, len(dropRatesPct))
+
+	for _, pct := range dropRatesPct {
+		p := float64(pct) / 100.0
+		var sumHist, sumIntent, sumImp float64
+
+		for tr := 0; tr < trials; tr++ {
+			noisy := make([]Bucket, len(buckets))
+			copy(noisy, buckets)
+			// Deterministic LCG per trial so results are 100% reproducible
+			seed := uint64(42 + pct*97 + tr*131)
+			nextU := func() float64 {
+				seed = seed*6364136223846793005 + 1442695040888963407
+				return float64((seed>>33)&0x7fffffff) / float64(0x7fffffff)
+			}
+			// Inject missed "I boarded" taps on training observations
+			for i := 0; i < split; i++ {
+				kept := 0
+				for k := 0; k < noisy[i].BoardedCount; k++ {
+					if nextU() >= p {
+						kept++
+					}
+				}
+				noisy[i].BoardedCount = kept
+			}
+			res, err := EvaluateAblation(noisy)
+			if err != nil {
+				return nil, err
+			}
+			sumHist += res.HistOnlyMAE
+			sumIntent += res.WithIntentMAE
+			sumImp += res.ImprovementPct
+		}
+		d := float64(trials)
+		out = append(out, LabelNoisePoint{
+			DropRatePct:    pct,
+			HistOnlyMAE:    round3(sumHist / d),
+			WithIntentMAE:  round3(sumIntent / d),
+			ImprovementPct: round2(sumImp / d),
+		})
+	}
+	return out, nil
+}

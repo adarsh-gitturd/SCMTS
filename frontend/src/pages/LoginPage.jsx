@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { hapticTap } from '../mobile/nativeBridge.js'
 import { loadUiTheme, saveUiTheme, UI_THEMES } from '../mobile/uiThemes.js'
@@ -72,7 +73,26 @@ export default function LoginPage() {
 
       <div className="landing-min__chrome">
         <header className="landing-min__top">
-          <span className="landing-min__brand">VIT · SCMTS</span>
+          <div className="landing-min__top-left">
+            <span className="landing-min__brand">VIT · SCMTS</span>
+            <Link
+              to="/research"
+              className="landing-min__research-btn"
+              aria-label="View implemented research gaps, novelties, and Phase 9 benchmarks"
+              title="Research Gaps & Novelties (Temporary)"
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path
+                  d="M7.5 3h5M8.5 3v4.4l-3.8 6.9A1.5 1.5 0 0 0 6 16.5h8a1.5 1.5 0 0 0 1.3-2.2l-3.8-6.9V3"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path d="M6.8 12.2h6.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+            </Link>
+          </div>
           <div className="landing-palette__dots" role="group" aria-label="Theme">
             {UI_THEMES.map((t) => {
               const active = uiTheme === t.id

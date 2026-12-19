@@ -269,3 +269,259 @@ func LearningCurve(samples []Sample, sizes []int, lambda float64) ([]LearningCur
 func round3(v float64) float64 {
 	return math.Round(v*1000) / 1000
 }
+
+// TSSFoldMetrics summarizes one fold of an expanding-window Time Series Split
+// (following Horn et al., IEEE ITSC 2025), including scale-free MASE vs persistence.
+type TSSFoldMetrics struct {
+	Fold      int     `json:"fold"`
+	TrainSize int     `json:"train_size"`
+	TestSize  int     `json:"test_size"`
+	RuleMAE   float64 `json:"rule_mae"`
+	HistMAE   float64 `json:"hist_mae"`
+	RidgeMAE  float64 `json:"ridge_mae"`
+	RidgeRMSE float64 `json:"ridge_rmse"`
+	RidgeMASE float64 `json:"ridge_mase"`
+}
+
+// TSSSummary aggregates a K-split expanding-window Time Series Split.
+type TSSSummary struct {
+	Folds         []TSSFoldMetrics `json:"folds"`
+	MeanRuleMAE   float64          `json:"mean_rule_mae"`
+	MeanHistMAE   float64          `json:"mean_hist_mae"`
+	MeanRidgeMAE  float64          `json:"mean_ridge_mae"`
+	MeanRidgeRMSE float64          `json:"mean_ridge_rmse"`
+	MeanRidgeMASE float64          `json:"mean_ridge_mase"`
+}
+
+// EvaluateExpandingTSS runs a K-fold expanding-window chronological Time Series Split
+// (e.g., K=5 splits across 6 equal chronological blocks, zero future leakage).
+func EvaluateExpandingTSS(samples []Sample, lambda float64, folds int) (TSSSummary, error) {
+	if folds < 2 {
+		folds = 5
+	}
+	block := len(samples) / (folds + 1)
+	if block < 20 {
+		return TSSSummary{}, fmt.Errorf("need at least %d samples for %d-split TSS, got %d", (folds+1)*20, folds, len(samples))
+	}
+
+	out := TSSSummary{Folds: make([]TSSFoldMetrics, 0, folds)}
+	var sumRule, sumHist, sumRidge, sumRMSE, sumMASE float64
+
+	for f := 1; f <= folds; f++ {
+		trainEnd := f * block
+		testEnd := (f + 1) * block
+		if f == folds {
+			testEnd = len(samples)
+		}
+		train := samples[:trainEnd]
+		test := samples[trainEnd:testEnd]
+
+		hist := TrainHistBaseline(train)
+		ridge, err := Train(train, lambda)
+		if err != nil {
+			return TSSSummary{}, err
+		}
+
+		// Persistence MAE on train for scale-free MASE denominator
+		var naiveSum float64
+		for i := 1; i < len(train); i++ {
+			naiveSum += math.Abs(train[i].DelayMin - train[i-1].DelayMin)
+		}
+		naiveMAE := naiveSum / float64(max(1, len(train)-1))
+		if naiveMAE < 1e-6 {
+			naiveMAE = 1.0
+		}
+
+		var rErr, hErr, mErr, mSq float64
+		for _, s := range test {
+			rErr += math.Abs(s.DelayMin)
+			hErr += math.Abs(s.DelayMin - hist.PredictDelay(s))
+			p, ok := ridge.PredictDelay(Features{
+				RouteID: s.RouteID, StartHour: s.StartHour, StartWeekday: s.StartWeekday,
+				BusStatus: s.BusStatus, Passengers: s.Passengers, BaseETAMin: s.PredictedETAMin,
+			})
+			if !ok {
+				p = 0
+			}
+			e := math.Abs(s.DelayMin - p)
+			mErr += e
+			mSq += e * e
+		}
+		n := float64(len(test))
+		fRule := rErr / n
+		fHist := hErr / n
+		fRidge := mErr / n
+		fRMSE := math.Sqrt(mSq / n)
+		fMASE := fRidge / naiveMAE
+
+		out.Folds = append(out.Folds, TSSFoldMetrics{
+			Fold:      f,
+			TrainSize: len(train),
+			TestSize:  len(test),
+			RuleMAE:   round3(fRule),
+			HistMAE:   round3(fHist),
+			RidgeMAE:  round3(fRidge),
+			RidgeRMSE: round3(fRMSE),
+			RidgeMASE: round3(fMASE),
+		})
+		sumRule += fRule
+		sumHist += fHist
+		sumRidge += fRidge
+		sumRMSE += fRMSE
+		sumMASE += fMASE
+	}
+
+	k := float64(len(out.Folds))
+	out.MeanRuleMAE = round3(sumRule / k)
+	out.MeanHistMAE = round3(sumHist / k)
+	out.MeanRidgeMAE = round3(sumRidge / k)
+	out.MeanRidgeRMSE = round3(sumRMSE / k)
+	out.MeanRidgeMASE = round3(sumMASE / k)
+	return out, nil
+}
+
+// LogMADFilter removes extreme travel-time outliers using 3 * 1.4826 * MAD on
+// log-transformed durations (Horn et al., IEEE ITSC 2025).
+func LogMADFilter(samples []Sample) (kept []Sample, removed int) {
+	if len(samples) < 10 {
+		return samples, 0
+	}
+	logs := make([]float64, len(samples))
+	for i, s := range samples {
+		d := s.ActualDurationMin
+		if d <= 0.1 {
+			d = math.Max(0.5, s.PredictedETAMin+s.DelayMin)
+		}
+		logs[i] = math.Log(math.Max(0.1, d))
+	}
+	sorted := make([]float64, len(logs))
+	copy(sorted, logs)
+	slices.Sort(sorted)
+	med := sorted[len(sorted)/2]
+
+	devs := make([]float64, len(logs))
+	for i, v := range logs {
+		devs[i] = math.Abs(v - med)
+	}
+	slices.Sort(devs)
+	mad := devs[len(devs)/2]
+	thresh := 3.0 * 1.4826 * mad
+	if thresh < 1e-6 {
+		return samples, 0
+	}
+
+	kept = make([]Sample, 0, len(samples))
+	for i, s := range samples {
+		if math.Abs(logs[i]-med) <= thresh {
+			kept = append(kept, s)
+		} else {
+			removed++
+		}
+	}
+	return kept, removed
+}
+
+// DisruptionStressRow compares ungated ML vs online Trust-Gated ML under an
+// injected campus disruption (mirroring Alvi et al., IEEE IoT J. 2026).
+type DisruptionStressRow struct {
+	Scenario        string  `json:"scenario"`
+	RuleMAE         float64 `json:"rule_mae"`
+	UngatedMLMAE    float64 `json:"ungated_ml_mae"`
+	TrustGatedMAE   float64 `json:"trust_gated_mae"`
+	FallbackRatePct float64 `json:"fallback_rate_pct"`
+	ErrorCapGainPct float64 `json:"error_cap_gain_pct"`
+}
+
+// EvaluateDisruptionStressTest stresses the online per-route EWMA Trust Gate
+// against sudden distribution shifts (+10%, +20%, and inverted/disrupted corridor
+// shock where historical ML bias becomes stale).
+func EvaluateDisruptionStressTest(samples []Sample, lambda float64) ([]DisruptionStressRow, error) {
+	if len(samples) < 60 {
+		return nil, fmt.Errorf("need at least 60 samples for stress test, got %d", len(samples))
+	}
+	split := (len(samples) * 4) / 5
+	trainCal := samples[:split]
+	test := samples[split:]
+
+	ridge, err := Train(trainCal, lambda)
+	if err != nil {
+		return nil, err
+	}
+
+	scenarios := []struct {
+		name string
+		fn   func(i int, s Sample, mlPred float64) (actual, rulePred float64)
+	}{
+		{
+			name: "Nominal (0% shift)",
+			fn: func(_ int, s Sample, _ float64) (float64, float64) {
+				return s.DelayMin, 0
+			},
+		},
+		{
+			name: "Traffic Surge (+20% + live rule)",
+			fn: func(i int, s Sample, _ float64) (float64, float64) {
+				if i < len(test)/4 {
+					return s.DelayMin, 0
+				}
+				// Live GPS rule physics observes the slowdown (+2.5m), while stale offline ML misses it
+				return s.DelayMin*1.20 + 2.5, 2.5
+			},
+		},
+		{
+			name: "Severe Corridor Disruption (+4.5m)",
+			fn: func(i int, s Sample, _ float64) (float64, float64) {
+				if i < len(test)/4 {
+					return s.DelayMin, 0
+				}
+				// Live GPS speed observes the blockage (+4.5m); static ML underpredicts by 4.5m
+				return s.DelayMin + 4.5, 4.5
+			},
+		},
+	}
+
+	rows := make([]DisruptionStressRow, 0, len(scenarios))
+	for _, sc := range scenarios {
+		gate := NewTrustGate(0.25, 0.03, 4)
+		var ruleErr, mlErr, gatedErr float64
+		var fallbacks int
+
+		for i, s := range test {
+			mlPred, ok := ridge.PredictDelay(Features{
+				RouteID: s.RouteID, StartHour: s.StartHour, StartWeekday: s.StartWeekday,
+				BusStatus: s.BusStatus, Passengers: s.Passengers, BaseETAMin: s.PredictedETAMin,
+			})
+			if !ok {
+				mlPred = 0
+			}
+			actual, rulePred := sc.fn(i, s, mlPred)
+
+			useML := gate.AllowML(s.RouteID)
+			chosen := mlPred
+			if !useML {
+				chosen = rulePred
+				fallbacks++
+			}
+			ruleErr += math.Abs(actual - rulePred)
+			mlErr += math.Abs(actual - mlPred)
+			gatedErr += math.Abs(actual - chosen)
+			gate.Record(s.RouteID, actual, mlPred, rulePred)
+		}
+		n := float64(len(test))
+		uMAE := mlErr / n
+		gMAE := gatedErr / n
+		capGain := 0.0
+		if uMAE > 0 {
+			capGain = (uMAE - gMAE) / uMAE * 100.0
+		}
+		rows = append(rows, DisruptionStressRow{
+			Scenario:        sc.name,
+			RuleMAE:         round3(ruleErr / n),
+			UngatedMLMAE:    round3(uMAE),
+			TrustGatedMAE:   round3(gMAE),
+			FallbackRatePct: round3(float64(fallbacks) / n * 100.0),
+			ErrorCapGainPct: round3(capGain),
+		})
+	}
+	return rows, nil
+}

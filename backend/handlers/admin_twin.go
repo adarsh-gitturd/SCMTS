@@ -103,7 +103,54 @@ func loadTwinRoutes(ctx context.Context, db *sql.DB) ([]twin.RouteInput, error) 
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Auto-calibrate each route's dwell time & operating speed from geofenced
+	// stop_arrivals telemetry over the last 30 days (addresses Lalaguna et al.,
+	// IEEE CAI 2026 manual arrival-time tuning bottleneck).
+	calRows, err := db.QueryContext(ctx, `
+		SELECT route_id,
+		       COALESCE(AVG(dwell_sec), 0) AS avg_dwell_sec,
+		       COALESCE(AVG(run_sec), 0)   AS avg_run_sec,
+		       COUNT(*)                    AS obs_cnt
+		FROM stop_arrivals
+		WHERE arrived_at >= ?
+		GROUP BY route_id`, since)
+	if err == nil {
+		defer calRows.Close()
+		type calStat struct {
+			dwellSec float64
+			runSec   float64
+			cnt      int
+		}
+		calMap := make(map[int64]calStat)
+		for calRows.Next() {
+			var rid int64
+			var st calStat
+			if scanErr := calRows.Scan(&rid, &st.dwellSec, &st.runSec, &st.cnt); scanErr == nil && st.cnt >= 3 {
+				calMap[rid] = st
+			}
+		}
+		for i := range out {
+			st, ok := calMap[out[i].ID]
+			if !ok {
+				continue
+			}
+			if st.dwellSec >= 6 && st.dwellSec <= 300 {
+				out[i].ObservedDwellMin = st.dwellSec / 60.0
+			}
+			if st.runSec > 10 && out[i].LengthM > 0 && out[i].StopCount >= 2 {
+				segDistM := out[i].LengthM / float64(out[i].StopCount-1)
+				spdKmh := (segDistM / st.runSec) * 3.6
+				if spdKmh >= 8 && spdKmh <= 45 {
+					out[i].ObservedSpeedKmh = spdKmh
+				}
+			}
+		}
+	}
+	return out, nil
 }
 
 func loadTwinBuses(ctx context.Context, db *sql.DB) ([]twin.BusInput, error) {

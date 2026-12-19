@@ -98,3 +98,10 @@ One task = one fresh Claude session. Tick when done and committed.
 - [x] 8.1 Pure-Go What-If transit simulation engine (`backend/twin/simulate.go`, `simulate_test.go`)
 - [x] 8.2 `POST /api/admin/twin/simulate` endpoint with live fleet, road-snapped route lengths, and 30-day stop demand hotspots (`backend/handlers/admin_twin.go`)
 - [x] 8.3 Lazy-loaded `/admin/twin` 3D Campus Digital Twin Workbench (`AdminTwinPage.jsx`, `twinLogic.js`, `twinLogic.check.js`) with What-If simulator, live AI Trust Gate monitor, and demand hotspots
+
+## Phase 9 – IEEE Research Benchmarks & Tier-1 Literature Upgrades
+- [x] 9.1 Asymmetric Sliding-Window Adaptive Conformal ETA (`backend/eta/conformal.go`, `conformal_test.go`) with PICP, MPIW, Winkler Score & Early-Miss Rate (fixing P15 IEEE TPAMI shift collapse)
+- [x] 9.2 5-Split Expanding Time Series Split (TSS), scale-free MASE, Log-MAD outlier filtering & Online Trust Gate ±20%/+4.5m Disruption Stress-Test (`backend/eta/eval.go`, `cmd/evaleta`)
+- [x] 9.3 Monte Carlo Label-Noise Robustness Audit (0–30% missed taps) on smart-card-free demand ablation (`backend/demand/demand.go`)
+- [x] 9.4 Auto-calibrating Digital Twin speeds & dwells from geofenced `stop_arrivals` (`backend/twin/simulate.go`, `backend/handlers/admin_twin.go`)
+- [x] 9.5 External real-world AVL validation on Horn et al.'s CC BY 4.0 Zenodo 15839004 bus archive (`backend/cmd/phase9bench`, `docs/PHASE9_BENCHMARKS.md`) & `/research` interactive showcase page
