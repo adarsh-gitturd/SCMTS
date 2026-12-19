@@ -2973,3 +2973,839 @@ html[data-ui-theme='wooden'] {
     display: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Header Theme Switcher (Driver & Admin Headers)
+   -------------------------------------------------------------------------- */
+.hdr-theme {
+  position: relative;
+}
+
+.hdr-theme__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--ui-hud-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.hdr-theme__btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.hdr-theme__dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .hdr-theme__label {
+    display: none;
+  }
+  .hdr-theme__btn {
+    padding: 0 10px;
+  }
+}
+
+.hdr-theme__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1200;
+  width: 232px;
+  padding: 10px;
+  border-radius: 16px;
+  background-color: var(--ui-hud-bg-elevated);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--ui-hud-border);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.36);
+}
+
+.hdr-theme__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.hdr-theme__opt {
+  min-block-size: 38px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--ui-hud-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.hdr-theme__opt--active {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.72);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Driver Cockpit — Cohesive, Tactile, Theme-Unified Design
+   -------------------------------------------------------------------------- */
+.app.driver-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ui-bg-canvas);
+  color: var(--ui-text-primary);
+  display: flex;
+  flex-direction: column;
+}
+
+.driver-page .driver {
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 18px max(16px, env(safe-area-inset-right, 0px))
+    max(32px, calc(env(safe-area-inset-bottom, 0px) + 24px))
+    max(16px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.driver-page .driver-banner {
+  position: relative;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  border-left: 4px solid var(--ui-accent-solid);
+  box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.driver-page .driver-banner__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.driver-page .driver-banner__plate {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-strong);
+  color: var(--ui-text-primary);
+}
+
+.driver-page .driver-banner__id {
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-solid);
+}
+
+.driver-page .driver-banner__route {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+/* Segmented Control Rail */
+.driver-page .driver-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.driver-page .driver-tab {
+  min-block-size: 42px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.driver-page .driver-tab--active {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+.driver-page .driver-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.driver-page .driver-pane[hidden] {
+  display: none;
+}
+
+/* Telemetry & Passenger Cards */
+.driver-page .shift,
+.driver-page .passengers {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.driver-page .shift h2,
+.driver-page .passengers h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ui-text-primary);
+}
+
+.driver-page .shift__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.driver-page .shift__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-secondary);
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.driver-page .shift__badge--sharing {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.driver-page .shift__main {
+  width: 100%;
+  min-block-size: 52px;
+  border-radius: 14px;
+  border: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 100ms ease, opacity 140ms ease;
+}
+
+.driver-page .shift__main--start {
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  color: #ffffff;
+  box-shadow: var(--ui-shadow-cta);
+}
+
+.driver-page .shift__main--stop {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.driver-page .shift__main:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.driver-page .shift__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  font-size: 0.8rem;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-page .shift__meta-row strong {
+  color: var(--ui-text-primary);
+}
+
+.driver-page .shift__statuses {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.driver-page .shift__status {
+  min-block-size: 46px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.driver-page .shift__status[aria-pressed='true'] {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-solid);
+  color: var(--ui-accent-solid);
+}
+
+.driver-page .shift__status:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.driver-page .shift__note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ui-text-muted);
+}
+
+/* Passenger Log Controls */
+.driver-page .passengers__form label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+
+.driver-page .passengers__form select {
+  min-block-size: 46px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.driver-page .passengers__stepper {
+  display: grid;
+  grid-template-columns: repeat(2, 46px) minmax(60px, 1fr) repeat(2, 46px);
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.driver-page .stepper-btn {
+  min-block-size: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  font-size: 0.88rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.driver-page .stepper-btn:hover:not(:disabled) {
+  border-color: var(--ui-accent-solid);
+}
+
+.driver-page .passengers__count-input {
+  width: 100%;
+  min-block-size: 46px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ui-border-strong);
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.driver-page .passengers__presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 440px) {
+  .driver-page .passengers__presets {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.driver-page .preset-chip {
+  min-block-size: 38px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.driver-page .preset-chip--active {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-solid);
+  color: var(--ui-accent-solid);
+}
+
+.driver-page .passengers__submit {
+  min-block-size: 50px;
+  border-radius: 13px;
+  border: 0;
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  color: #ffffff;
+  font-size: 0.94rem;
+  font-weight: 700;
+  box-shadow: var(--ui-shadow-cta);
+  cursor: pointer;
+}
+
+.driver-page .passengers__submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Ordered Stops Vertical Transit Timeline */
+.driver-page .driver-section-title {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+
+.driver-page .driver-stops {
+  list-style: none;
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.driver-page .driver-stop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.driver-page .driver-stop:last-child {
+  border-bottom: 0;
+}
+
+.driver-page .driver-stop__order {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-solid);
+  border: 1.5px solid var(--ui-accent-solid);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.driver-page .driver-stop__name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   Admin Console — Complete Theme-Unified Editorial Dashboard
+   -------------------------------------------------------------------------- */
+.app.admin {
+  background: var(--ui-bg-canvas);
+  color: var(--ui-text-primary);
+}
+
+.app.admin .brand__badge--admin {
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  color: #ffffff;
+}
+
+.app.admin .admin-nav a {
+  color: var(--ui-text-secondary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.app.admin .admin-nav a:hover {
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+}
+
+.app.admin .admin-nav a[aria-current='page'] {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-solid);
+  border-color: var(--ui-accent-solid);
+}
+
+.app.admin .admin-body {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px max(18px, env(safe-area-inset-right, 0px)) 28px max(18px, env(safe-area-inset-left, 0px));
+}
+
+/* Admin Home Directory Grid */
+.admin-home-wrap {
+  width: 100%;
+}
+
+.app.admin .admin-home {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.app.admin .admin-home__link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  text-decoration: none;
+  color: var(--ui-text-primary);
+  box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.12);
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 160ms ease;
+}
+
+.app.admin .admin-home__link:hover {
+  transform: translateY(-2px);
+  border-color: var(--ui-accent-solid);
+  box-shadow: 0 14px 30px -14px rgba(15, 23, 42, 0.18);
+}
+
+.admin-home__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.admin-home__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-solid);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-home__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.admin-home__num {
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-muted);
+  letter-spacing: 0.08em;
+}
+
+.app.admin .admin-home__title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ui-text-primary);
+}
+
+.app.admin .admin-home__text {
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--ui-text-secondary);
+  flex: 1;
+}
+
+.admin-home__go {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ui-accent-solid);
+}
+
+/* Admin Pages: Forms, Sections, Rows, Fleet Cards, Analytics & Heatmap */
+.app.admin .admin-page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.app.admin .admin-page--wide {
+  max-width: 1280px;
+}
+
+.app.admin .admin-section {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.1);
+}
+
+.app.admin .admin-section > h2,
+.app.admin .admin-form__heading {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ui-text-primary);
+}
+
+.app.admin .admin-form {
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.app.admin .admin-field label {
+  color: var(--ui-text-secondary);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.app.admin .admin-field input,
+.app.admin .admin-field select,
+.app.admin .admin-add-stop select,
+.app.admin .twin-delay-row select,
+.app.admin .twin-delay-row input {
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 10px;
+  color: var(--ui-text-primary);
+  min-block-size: 42px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+
+.app.admin .admin-field input:focus,
+.app.admin .admin-field select:focus {
+  outline: none;
+  border-color: var(--ui-accent-solid);
+  box-shadow: 0 0 0 3px var(--ui-accent-glow);
+}
+
+.app.admin .admin-form button[type='submit'],
+.app.admin .admin-actions > button:not(.button--secondary):not(.button--danger):not(.button--danger-outline) {
+  background: linear-gradient(180deg, var(--ui-accent-from) 0%, var(--ui-accent-to) 100%);
+  color: #ffffff;
+  border: 0;
+  border-radius: 10px;
+  min-block-size: 40px;
+  padding: 0 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app.admin .button--secondary {
+  background: var(--ui-bg-subtle);
+  color: var(--ui-text-primary);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 10px;
+  min-block-size: 38px;
+  padding: 0 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app.admin .button--danger-outline {
+  background: transparent;
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 10px;
+  min-block-size: 38px;
+  padding: 0 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app.admin .button--danger {
+  background: #dc2626;
+  color: #ffffff;
+  border: 0;
+  border-radius: 10px;
+  min-block-size: 38px;
+  padding: 0 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app.admin .admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.app.admin .admin-row,
+.app.admin .admin-order__item {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-primary);
+}
+
+.app.admin .admin-row__title {
+  color: var(--ui-text-primary);
+  font-weight: 700;
+}
+
+.app.admin .admin-row__meta,
+.app.admin .admin-field__hint,
+.app.admin .analytics-note,
+.app.admin .analytics-caveat {
+  color: var(--ui-text-secondary);
+}
+
+/* Fleet & Analytics Cards */
+.app.admin .fleet-summary {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.app.admin .fleet-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.app.admin .fleet-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.app.admin .fleet-card__title {
+  color: var(--ui-text-primary);
+  font-weight: 800;
+}
+
+.app.admin .fleet-card__secondary {
+  color: var(--ui-text-secondary);
+}
+
+.app.admin .heatmap-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-subtle);
+  padding: 10px;
+}
+
+.app.admin .heatmap th,
+.app.admin .heatmap td {
+  color: var(--ui-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .app.admin .admin-body {
+    padding: 14px max(12px, env(safe-area-inset-right, 0px)) 24px max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .app.admin .admin-section {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .driver-page .shift,
+  .driver-page .passengers {
+    padding: 16px;
+    border-radius: 16px;
+  }
+}

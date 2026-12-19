@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
+import ThemeDotPicker from '../mobile/ThemeDotPicker.jsx'
 
 // Shared admin header + nav. NavLink sets aria-current="page" on the current link.
 export default function AdminLayout({ title, children }) {
@@ -8,13 +9,19 @@ export default function AdminLayout({ title, children }) {
   return (
     <main className="app admin">
       <header className="app-header app-header--admin app-header--safe-top">
-        <div className="admin-header__titles">
-          <h1>{title}</h1>
-          <p className="admin-header__hello">Hello, {user?.name} (admin)</p>
+        <div className="brand">
+          <span className="brand__badge brand__badge--admin" aria-hidden="true">
+            VIT
+          </span>
+          <div className="admin-header__titles">
+            <h1>{title}</h1>
+            <p className="admin-header__hello">{user?.name} · Admin Console</p>
+          </div>
         </div>
         <div className="app-header__actions">
-          <button type="button" className="btn-ghost" onClick={logout}>
-            Logout
+          <ThemeDotPicker />
+          <button type="button" className="btn-driver-logout" onClick={logout}>
+            Sign Out
           </button>
         </div>
       </header>
@@ -26,7 +33,7 @@ export default function AdminLayout({ title, children }) {
         <NavLink to="/admin/fleet">Fleet</NavLink>
         <NavLink to="/admin/analytics">Analytics</NavLink>
         <NavLink to="/admin" end>
-          Admin home
+          Overview
         </NavLink>
       </nav>
       <div className="admin-body">{children}</div>

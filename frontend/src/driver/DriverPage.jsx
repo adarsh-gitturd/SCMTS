@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom'
 import { homePathFor } from '../auth/homePath.js'
 import { useAuth } from '../auth/useAuth.js'
+import ThemeDotPicker from '../mobile/ThemeDotPicker.jsx'
 import DriverRoute from './DriverRoute.jsx'
 
 export default function DriverPage() {
@@ -19,10 +20,11 @@ export default function DriverPage() {
           </span>
           <div className="brand__text">
             <h1>Driver Cockpit</h1>
-            <span className="brand__sub">{user.name} · VIT Shuttle Telemetry</span>
+            <span className="brand__sub">{user.name} · VIT Shuttle</span>
           </div>
         </div>
         <div className="app-header__actions">
+          <ThemeDotPicker />
           <button type="button" className="btn-driver-logout" onClick={logout}>
             Sign Out
           </button>

@@ -93,7 +93,7 @@ export default function App() {
         element={
           <RequireAuth>
             <RequireAdmin>
-              <AdminPage key="/admin" title="Admin">
+              <AdminPage key="/admin" title="Overview">
                 <AdminHome />
               </AdminPage>
             </RequireAdmin>
